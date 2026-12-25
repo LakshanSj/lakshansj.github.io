@@ -685,97 +685,56 @@
             <h3 class="contact-heading" data-contact-heading>Have an interesting problem to solve?</h3>
             <p class="contact-subheading" data-contact-subheading>Let's build something meaningful.</p>
             <p class="contact-desc" data-contact-description>
-              I'm open to discussing software engineering internships, research collaborations, open-source projects, or systems development. Send a message or reach out directly.
+              I'm open to discussing software engineering internships, research collaborations, open-source projects, or systems development. Send a message or look up contact details directly through the terminal below.
             </p>
-
-            <ul class="contact-list">
-              <li class="contact-item">
-                <span class="contact-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-                  </svg>
-                </span>
-                <div>
-                  <span class="contact-item-label">Email</span>
-                  <a href="mailto:lakshanj.24@cse.mrt.ac.lk" data-contact-email class="contact-item-value">lakshanj.24@cse.mrt.ac.lk</a>
-                </div>
-              </li>
-              <li class="contact-item">
-                <span class="contact-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
-                  </svg>
-                </span>
-                <div>
-                  <span class="contact-item-label">Phone</span>
-                  <a href="tel:+94713215390" data-contact-phone class="contact-item-value">+94 71 321 5390</a>
-                </div>
-              </li>
-              <li class="contact-item">
-                <span class="contact-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
-                    <circle cx="12" cy="10" r="3"></circle>
-                  </svg>
-                </span>
-                <div>
-                  <span class="contact-item-label">Location</span>
-                  <span class="contact-item-value" data-contact-location>Matale, Sri Lanka</span>
-                </div>
-              </li>
-            </ul>
-
-            <div class="contact-actions-row">
-              <a href="https://github.com/LakshanSj" data-social-github class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer">GitHub</a>
-              <a href="https://www.linkedin.com/in/lakshan-jayawardana/" data-social-linkedin class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-              <a href="/assets/CV_Lakshan_Jayawardana.pdf" data-cv-link class="btn btn-secondary btn-sm" download="CV_Lakshan_Jayawardana.pdf" target="_blank" rel="noopener noreferrer">Download CV</a>
-            </div>
           </div>
 
-          <div class="card">
-            <form id="contact-form" class="contact-form" novalidate>
-              <!-- Honeypot spam trap -->
+          <div class="terminal-card" aria-label="Interactive terminal email client">
+            <div class="terminal-header">
+              <div class="terminal-header-left">
+                <span class="terminal-dots" aria-hidden="true">
+                  <span class="terminal-dot terminal-dot--red"></span>
+                  <span class="terminal-dot terminal-dot--amber"></span>
+                  <span class="terminal-dot terminal-dot--green"></span>
+                </span>
+                <span class="terminal-title">contact@lakshan.dev &mdash; mail-cli</span>
+              </div>
+              <span class="terminal-status-badge" data-terminal-status>ready</span>
+            </div>
+
+            <div class="terminal-body" id="terminal-body">
+              <div id="terminal-output" class="terminal-output" role="log" aria-live="polite" aria-label="Terminal output"></div>
+
+              <!-- Honeypot spam trap (kept outside form so Enter submits reliably) -->
               <div class="hp-field" aria-hidden="true">
-                <label for="contact-website">Leave this field empty</label>
-                <input type="text" id="contact-website" name="website" tabindex="-1" autocomplete="off">
+                <label for="terminal-hp">Leave this field empty</label>
+                <input type="text" id="terminal-hp" name="website" tabindex="-1" autocomplete="off">
               </div>
 
-              <div class="form-row">
-                <div class="form-field">
-                  <label for="contact-name" class="form-label">Your Name <span class="req" aria-hidden="true">*</span></label>
-                  <input type="text" id="contact-name" name="name" class="form-control" required autocomplete="name" placeholder="Jane Doe" aria-describedby="error-name">
-                  <span class="field-error" id="error-name" role="alert"></span>
-                </div>
-                <div class="form-field">
-                  <label for="contact-email-input" class="form-label">Your Email <span class="req" aria-hidden="true">*</span></label>
-                  <input type="email" id="contact-email-input" name="email" class="form-control" required autocomplete="email" placeholder="jane@example.com" aria-describedby="error-email">
-                  <span class="field-error" id="error-email" role="alert"></span>
-                </div>
-              </div>
+              <form id="terminal-form" class="terminal-input-row" autocomplete="off" novalidate>
+                <span id="terminal-prompt" class="terminal-prompt" aria-hidden="true">guest@lakshan.dev:~$</span>
+                <label for="terminal-input" class="sr-only">Terminal command input</label>
+                <input
+                  type="text"
+                  id="terminal-input"
+                  class="terminal-input"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="Type 'compose' or 'help'..."
+                >
+                <button type="submit" class="sr-only">Run command</button>
+              </form>
+            </div>
 
-              <div class="form-field">
-                <label for="contact-subject" class="form-label">Subject <span class="req" aria-hidden="true">*</span></label>
-                <input type="text" id="contact-subject" name="subject" class="form-control" required placeholder="Internship or collaboration inquiry" aria-describedby="error-subject">
-                <span class="field-error" id="error-subject" role="alert"></span>
-              </div>
-
-              <div class="form-field">
-                <label for="contact-message" class="form-label">Message <span class="req" aria-hidden="true">*</span></label>
-                <textarea id="contact-message" name="message" class="form-control" rows="5" required placeholder="Write your message here..." aria-describedby="error-message"></textarea>
-                <span class="field-error" id="error-message" role="alert"></span>
-              </div>
-
-              <button type="submit" id="contact-submit" class="btn btn-primary">
-                Send Message
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <line x1="22" y1="2" x2="11" y2="13"></line>
-                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                </svg>
-              </button>
-
-              <div id="form-status" class="form-status" role="status" aria-live="polite"></div>
-            </form>
+            <div class="terminal-shortcuts" role="group" aria-label="Quick terminal commands">
+              <span class="terminal-shortcuts-label">Quick:</span>
+              <button type="button" class="terminal-chip terminal-chip--primary" data-term-cmd="compose">compose</button>
+              <button type="button" class="terminal-chip" data-term-cmd="contact">contact</button>
+              <button type="button" class="terminal-chip" data-term-cmd="cv">cv</button>
+              <button type="button" class="terminal-chip" data-term-cmd="help">help</button>
+              <button type="button" class="terminal-chip" data-term-cmd="clear">clear</button>
+            </div>
           </div>
         </div>
       </div>
