@@ -127,7 +127,7 @@ export function initContactForm(contactConfig) {
       `Hi Lakshan,\n\n${payload.message}\n\nFrom: ${payload.name} (${payload.email})`
     )}`;
 
-    if (provider !== "web3forms" || !accessKey) {
+    if (provider === "mailto" || !accessKey) {
       setStatus(
         "info",
         `Direct email submission is not configured in this environment. <a href="${mailtoHref}">Click here to send via your email client</a> to ${escapeHtml(
@@ -143,25 +143,49 @@ export function initContactForm(contactConfig) {
     statusEl.textContent = "";
 
     try {
-      const response = await fetch("https://api.web3forms.com/submit", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json"
-        },
-        body: JSON.stringify({
-          access_key: accessKey,
-          name: payload.name,
-          email: payload.email,
-          subject: payload.subject,
-          message: payload.message,
-          from_name: `${payload.name} (Portfolio Contact)`,
-          replyto: payload.email,
-          botcheck: ""
-        })
-      });
+      let response;
+      let data = {};
 
-      const data = await response.json().catch(() => ({}));
+      if (provider === "formspree") {
+        const endpoint = accessKey.startsWith("http")
+          ? accessKey
+          : `https://formspree.io/f/${accessKey}`;
+        response = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json"
+          },
+          body: JSON.stringify({
+            name: payload.name,
+            email: payload.email,
+            subject: payload.subject,
+            message: payload.message,
+            _replyto: payload.email
+          })
+        });
+        data = await response.json().catch(() => ({}));
+        if (response.ok) data.success = true;
+      } else {
+        response = await fetch("https://api.web3forms.com/submit", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json"
+          },
+          body: JSON.stringify({
+            access_key: accessKey,
+            name: payload.name,
+            email: payload.email,
+            subject: payload.subject,
+            message: payload.message,
+            from_name: `${payload.name} (Portfolio Contact)`,
+            replyto: payload.email,
+            botcheck: ""
+          })
+        });
+        data = await response.json().catch(() => ({}));
+      }
 
       if (response.ok && data.success) {
         setStatus(
@@ -178,8 +202,8 @@ export function initContactForm(contactConfig) {
           }
         });
       } else {
-        const reason = data.message
-          ? escapeHtml(data.message)
+        const reason = data.message || data.error
+          ? escapeHtml(data.message || data.error)
           : "The delivery service returned an error.";
         setStatus(
           "error",

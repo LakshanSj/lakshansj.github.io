@@ -151,6 +151,15 @@ export function initScrollReveal() {
   items.forEach((el) => observer.observe(el));
 }
 
+export function initAdminShortcut() {
+  window.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === "A" || e.key === "a")) {
+      e.preventDefault();
+      window.location.href = "/admin.html";
+    }
+  });
+}
+
 export function escapeHtml(value) {
   if (value === null || value === undefined) return "";
   return String(value)

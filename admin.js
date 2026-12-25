@@ -1,1434 +1,1418 @@
 /**
- * Portfolio Studio CMS & Admin Controller
- * Handles live editing, drag-and-drop reordering, image uploads,
- * local persistence, JSON import/export, and 1-click GitHub API synchronization.
+ * Portfolio Studio CMS v2.0 Controller (ES Module)
+ * Manages the redesigned Clean White & Slate portfolio schema (src/data/portfolio.js):
+ * - Salted PBKDF2-HMAC-SHA256 PIN auth + lockout
+ * - Light / Dark theme toggle
+ * - Profile & Hero, About & Education, Experience, Technical Expertise,
+ *   Projects & Case Study + SVG Architecture Diagram Node Editor, Contact & Email
+ * - Drag-and-drop project reordering, image upload/compression
+ * - Live localStorage preview across index.html & /projects/<slug>/
+ * - JSON Import/Export, Download src/data/portfolio.js, 1-Click GitHub REST API Sync
  */
 
+import {
+  portfolioData,
+  getActivePortfolioData,
+  PORTFOLIO_STORAGE_KEY
+} from "./src/data/portfolio.js";
+import { initThemeToggle, escapeHtml } from "./src/scripts/theme.js";
+
+// =============================================================================
 // Global State
+// =============================================================================
 let currentData = null;
 let dragSrcEl = null;
-
-// Initialize on DOM ready
-document.addEventListener('DOMContentLoaded', () => {
-    initAuth();
-    loadPortfolioData();
-    initTabNavigation();
-    initGlobalActionButtons();
-});
+let editingProjectIndex = -1;
+let editingProjectTags = [];
+let editingDiagramNodes = [];
 
 // =============================================================================
-// 1. Cryptographic Security & Authentication Engine
+// 1. Authentication (PBKDF2-HMAC-SHA256 + 5-attempt lockout)
 // =============================================================================
-const AUTH_STORAGE_KEY = 'studio_admin_auth';
-const LEGACY_STORAGE_KEY = 'studio_admin_pin';
-const LOCKOUT_STORAGE_KEY = 'studio_admin_lockout';
-const ATTEMPTS_STORAGE_KEY = 'studio_admin_failed_attempts';
-const DEFAULT_PIN = '1234';
+const AUTH_STORAGE_KEY = "studio_admin_auth";
+const LEGACY_STORAGE_KEY = "studio_admin_pin";
+const LOCKOUT_STORAGE_KEY = "studio_admin_lockout";
+const ATTEMPTS_STORAGE_KEY = "studio_admin_failed_attempts";
+const DEFAULT_PIN = "1234";
 const PBKDF2_ITERATIONS = 100000;
 const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_DURATION_MS = 30 * 1000; // 30 seconds
+const LOCKOUT_DURATION_MS = 30 * 1000;
 let lockoutTimer = null;
 
-/**
- * Generates a cryptographically random 16-byte salt (hex string)
- */
 function generateSaltHex(length = 16) {
-    const bytes = new Uint8Array(length);
-    window.crypto.getRandomValues(bytes);
-    return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+  const bytes = new Uint8Array(length);
+  window.crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
-/**
- * Derives a PBKDF2-HMAC-SHA256 key hash from a plaintext PIN and salt
- */
 async function hashPinWithSalt(pin, saltHex, iterations = PBKDF2_ITERATIONS) {
-    const enc = new TextEncoder();
-    const pinBuffer = enc.encode(pin);
-    const saltMatches = saltHex.match(/.{1,2}/g) || [];
-    const saltBuffer = new Uint8Array(saltMatches.map(byte => parseInt(byte, 16)));
-
-    const keyMaterial = await window.crypto.subtle.importKey(
-        'raw',
-        pinBuffer,
-        { name: 'PBKDF2' },
-        false,
-        ['deriveBits']
-    );
-
-    const derivedBits = await window.crypto.subtle.deriveBits(
-        {
-            name: 'PBKDF2',
-            salt: saltBuffer,
-            iterations: iterations,
-            hash: 'SHA-256'
-        },
-        keyMaterial,
-        256
-    );
-
-    const hashArray = Array.from(new Uint8Array(derivedBits));
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  const enc = new TextEncoder();
+  const saltMatches = saltHex.match(/.{1,2}/g) || [];
+  const saltBuffer = new Uint8Array(saltMatches.map((b) => parseInt(b, 16)));
+  const keyMaterial = await window.crypto.subtle.importKey(
+    "raw",
+    enc.encode(pin),
+    { name: "PBKDF2" },
+    false,
+    ["deriveBits"]
+  );
+  const derivedBits = await window.crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: saltBuffer, iterations, hash: "SHA-256" },
+    keyMaterial,
+    256
+  );
+  return Array.from(new Uint8Array(derivedBits))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
-/**
- * Stores PIN in localStorage using salted PBKDF2 hash (cleans up legacy plaintext)
- */
 async function storeSecurePin(pin) {
-    const salt = generateSaltHex(16);
-    const hash = await hashPinWithSalt(pin, salt, PBKDF2_ITERATIONS);
-    const authData = {
-        salt,
-        hash,
-        iterations: PBKDF2_ITERATIONS,
-        updatedAt: new Date().toISOString()
-    };
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authData));
-    localStorage.removeItem(LEGACY_STORAGE_KEY);
-    return authData;
+  const salt = generateSaltHex(16);
+  const hash = await hashPinWithSalt(pin, salt, PBKDF2_ITERATIONS);
+  const authData = {
+    salt,
+    hash,
+    iterations: PBKDF2_ITERATIONS,
+    updatedAt: new Date().toISOString()
+  };
+  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authData));
+  localStorage.removeItem(LEGACY_STORAGE_KEY);
+  return authData;
 }
 
-/**
- * Retrieves the stored cryptographic auth record, auto-migrating legacy PIN if needed
- */
 async function getStoredAuthData() {
-    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
-    if (raw) {
-        try {
-            const parsed = JSON.parse(raw);
-            if (parsed && parsed.hash && parsed.salt) {
-                return parsed;
-            }
-        } catch (e) {
-            console.error('Error parsing secure auth data:', e);
-        }
+  const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.hash && parsed.salt) return parsed;
+    } catch {
+      // fall through
     }
-
-    // Auto-migrate from legacy plaintext key or initialize default '1234'
-    const legacyPin = localStorage.getItem(LEGACY_STORAGE_KEY) || DEFAULT_PIN;
-    return await storeSecurePin(legacyPin);
+  }
+  const legacyPin = localStorage.getItem(LEGACY_STORAGE_KEY) || DEFAULT_PIN;
+  return storeSecurePin(legacyPin);
 }
 
-/**
- * Verifies if entered PIN matches the stored salted PBKDF2 hash
- */
 async function verifyPin(enteredPin) {
-    const authData = await getStoredAuthData();
-    if (!authData || !authData.hash || !authData.salt) return false;
-    const computedHash = await hashPinWithSalt(enteredPin, authData.salt, authData.iterations || PBKDF2_ITERATIONS);
-    return computedHash === authData.hash;
+  const authData = await getStoredAuthData();
+  if (!authData || !authData.hash || !authData.salt) return false;
+  const computed = await hashPinWithSalt(
+    enteredPin,
+    authData.salt,
+    authData.iterations || PBKDF2_ITERATIONS
+  );
+  return computed === authData.hash;
 }
 
-/**
- * Checks and updates brute-force lockout status in UI
- */
 function checkLockoutStatus() {
-    const lockoutUntil = parseInt(localStorage.getItem(LOCKOUT_STORAGE_KEY) || '0', 10);
-    const now = Date.now();
-    const noticeEl = document.getElementById('auth-lockout-notice');
-    const msgEl = document.getElementById('auth-lockout-msg');
-    const submitBtn = document.getElementById('auth-submit-btn');
-    const pinInput = document.getElementById('admin-pin');
+  const lockoutUntil = parseInt(localStorage.getItem(LOCKOUT_STORAGE_KEY) || "0", 10);
+  const noticeEl = document.getElementById("auth-lockout-notice");
+  const msgEl = document.getElementById("auth-lockout-msg");
+  const submitBtn = document.getElementById("auth-submit-btn");
+  const pinInput = document.getElementById("admin-pin");
 
-    if (lockoutUntil > now) {
-        const remainingSec = Math.ceil((lockoutUntil - now) / 1000);
-        if (noticeEl && msgEl) {
-            noticeEl.style.display = 'flex';
-            msgEl.textContent = `Too many failed attempts. Locked for ${remainingSec}s.`;
-        }
-        if (submitBtn) submitBtn.disabled = true;
-        if (pinInput) pinInput.disabled = true;
-
-        if (lockoutTimer) clearInterval(lockoutTimer);
-        lockoutTimer = setInterval(() => {
-            const currentNow = Date.now();
-            const left = Math.ceil((lockoutUntil - currentNow) / 1000);
-            if (left <= 0) {
-                clearInterval(lockoutTimer);
-                localStorage.removeItem(LOCKOUT_STORAGE_KEY);
-                localStorage.removeItem(ATTEMPTS_STORAGE_KEY);
-                if (noticeEl) noticeEl.style.display = 'none';
-                if (submitBtn) submitBtn.disabled = false;
-                if (pinInput) {
-                    pinInput.disabled = false;
-                    pinInput.focus();
-                }
-            } else {
-                if (msgEl) msgEl.textContent = `Too many failed attempts. Locked for ${left}s.`;
-            }
-        }, 1000);
-        return true;
-    } else {
-        if (noticeEl) noticeEl.style.display = 'none';
+  if (lockoutUntil > Date.now()) {
+    const updateMsg = () => {
+      const left = Math.ceil((lockoutUntil - Date.now()) / 1000);
+      if (left <= 0) {
+        clearInterval(lockoutTimer);
+        localStorage.removeItem(LOCKOUT_STORAGE_KEY);
+        localStorage.removeItem(ATTEMPTS_STORAGE_KEY);
+        if (noticeEl) noticeEl.style.display = "none";
         if (submitBtn) submitBtn.disabled = false;
-        if (pinInput) pinInput.disabled = false;
-        return false;
-    }
-}
-
-/**
- * Records an invalid PIN attempt and triggers lockout if threshold reached
- */
-function recordFailedAttempt() {
-    let attempts = parseInt(localStorage.getItem(ATTEMPTS_STORAGE_KEY) || '0', 10) + 1;
-    localStorage.setItem(ATTEMPTS_STORAGE_KEY, attempts.toString());
-
-    if (attempts >= MAX_FAILED_ATTEMPTS) {
-        const lockoutUntil = Date.now() + LOCKOUT_DURATION_MS;
-        localStorage.setItem(LOCKOUT_STORAGE_KEY, lockoutUntil.toString());
-        checkLockoutStatus();
-        showToast(`Too many failed attempts. Locked for ${LOCKOUT_DURATION_MS / 1000}s`, 'error');
-    } else {
-        const remaining = MAX_FAILED_ATTEMPTS - attempts;
-        showToast(`Incorrect PIN. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`, 'error');
-    }
-}
-
-/**
- * Clears failed attempts counter upon successful authentication
- */
-function clearFailedAttempts() {
-    localStorage.removeItem(ATTEMPTS_STORAGE_KEY);
-    localStorage.removeItem(LOCKOUT_STORAGE_KEY);
+        if (pinInput) {
+          pinInput.disabled = false;
+          pinInput.focus();
+        }
+      } else if (msgEl) {
+        msgEl.textContent = `Too many failed attempts. Locked for ${left}s.`;
+      }
+    };
+    if (noticeEl) noticeEl.style.display = "flex";
+    if (submitBtn) submitBtn.disabled = true;
+    if (pinInput) pinInput.disabled = true;
+    updateMsg();
     if (lockoutTimer) clearInterval(lockoutTimer);
+    lockoutTimer = setInterval(updateMsg, 1000);
+    return true;
+  }
+  if (noticeEl) noticeEl.style.display = "none";
+  if (submitBtn) submitBtn.disabled = false;
+  if (pinInput) pinInput.disabled = false;
+  return false;
 }
 
-/**
- * Initializes show/hide password visibility toggles across forms
- */
-function initPinVisibilityToggles() {
-    document.querySelectorAll('.pin-toggle-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            const targetId = btn.getAttribute('data-target');
-            const input = document.getElementById(targetId);
-            if (!input) return;
-            const icon = btn.querySelector('i');
-            if (input.type === 'password') {
-                input.type = 'text';
-                if (icon) {
-                    icon.classList.remove('fa-eye');
-                    icon.classList.add('fa-eye-slash');
-                }
-            } else {
-                input.type = 'password';
-                if (icon) {
-                    icon.classList.remove('fa-eye-slash');
-                    icon.classList.add('fa-eye');
-                }
-            }
-        });
+function recordFailedAttempt() {
+  const attempts = parseInt(localStorage.getItem(ATTEMPTS_STORAGE_KEY) || "0", 10) + 1;
+  localStorage.setItem(ATTEMPTS_STORAGE_KEY, String(attempts));
+  if (attempts >= MAX_FAILED_ATTEMPTS) {
+    localStorage.setItem(LOCKOUT_STORAGE_KEY, String(Date.now() + LOCKOUT_DURATION_MS));
+    checkLockoutStatus();
+    showToast(`Too many failed attempts. Locked for ${LOCKOUT_DURATION_MS / 1000}s.`, "error");
+  } else {
+    const rem = MAX_FAILED_ATTEMPTS - attempts;
+    showToast(`Incorrect PIN. ${rem} attempt${rem === 1 ? "" : "s"} remaining.`, "error");
+  }
+}
+
+function initPasswordToggles() {
+  document.querySelectorAll(".pin-toggle-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = document.getElementById(btn.getAttribute("data-target"));
+      if (!target) return;
+      target.type = target.type === "password" ? "text" : "password";
     });
+  });
 }
 
 function initAuth() {
-    const authScreen = document.getElementById('auth-screen');
-    const adminApp = document.getElementById('admin-app');
-    const authForm = document.getElementById('auth-form');
-    const pinInput = document.getElementById('admin-pin');
-    const btnLock = document.getElementById('btn-lock');
+  const authScreen = document.getElementById("auth-screen");
+  const adminApp = document.getElementById("admin-app");
+  const authForm = document.getElementById("auth-form");
+  const pinInput = document.getElementById("admin-pin");
+  const btnLock = document.getElementById("btn-lock");
 
-    initPinVisibilityToggles();
-    checkLockoutStatus();
+  initPasswordToggles();
+  checkLockoutStatus();
+  getStoredAuthData().catch(() => {});
 
-    // Trigger proactive migration / initialization in background
-    getStoredAuthData().catch(err => console.error('Auth initialization error:', err));
+  const unlocked = sessionStorage.getItem("studio_auth") === "true";
+  authScreen.style.display = unlocked ? "none" : "flex";
+  adminApp.style.display = unlocked ? "flex" : "none";
 
-    const isAuthenticated = sessionStorage.getItem('studio_auth') === 'true';
-
-    if (isAuthenticated) {
-        authScreen.style.display = 'none';
-        adminApp.style.display = 'flex';
+  authForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (checkLockoutStatus()) return;
+    const entered = pinInput.value.trim();
+    if (!entered) return;
+    if (await verifyPin(entered)) {
+      localStorage.removeItem(ATTEMPTS_STORAGE_KEY);
+      localStorage.removeItem(LOCKOUT_STORAGE_KEY);
+      if (lockoutTimer) clearInterval(lockoutTimer);
+      sessionStorage.setItem("studio_auth", "true");
+      authScreen.style.display = "none";
+      adminApp.style.display = "flex";
+      pinInput.value = "";
+      showToast("Portfolio Studio unlocked.", "success");
     } else {
-        authScreen.style.display = 'flex';
-        adminApp.style.display = 'none';
+      recordFailedAttempt();
+      pinInput.value = "";
+      pinInput.focus();
     }
+  });
 
-    if (authForm) {
-        authForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (checkLockoutStatus()) return;
-
-            const enteredPin = pinInput.value.trim();
-            if (!enteredPin) return;
-
-            const isValid = await verifyPin(enteredPin);
-
-            if (isValid) {
-                clearFailedAttempts();
-                sessionStorage.setItem('studio_auth', 'true');
-                authScreen.style.display = 'none';
-                adminApp.style.display = 'flex';
-                pinInput.value = '';
-                showToast('Welcome back, Lakshan! Studio unlocked.', 'success');
-            } else {
-                recordFailedAttempt();
-                pinInput.value = '';
-                pinInput.focus();
-            }
-        });
+  btnLock?.addEventListener("click", () => {
+    sessionStorage.removeItem("studio_auth");
+    adminApp.style.display = "none";
+    authScreen.style.display = "flex";
+    if (pinInput) {
+      pinInput.value = "";
+      pinInput.type = "password";
     }
+    checkLockoutStatus();
+    showToast("Session locked.", "info");
+  });
 
-    if (btnLock) {
-        btnLock.addEventListener('click', () => {
-            sessionStorage.removeItem('studio_auth');
-            adminApp.style.display = 'none';
-            authScreen.style.display = 'flex';
-            if (pinInput) {
-                pinInput.value = '';
-                pinInput.type = 'password';
-            }
-            document.querySelectorAll('.pin-toggle-btn i').forEach(icon => {
-                icon.classList.remove('fa-eye-slash');
-                icon.classList.add('fa-eye');
-            });
-            checkLockoutStatus();
-            showToast('Session locked.', 'info');
-        });
+  document.getElementById("form-change-pin")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const curr = getVal("current-pin").trim();
+    const next = getVal("new-pin").trim();
+    const conf = getVal("confirm-pin").trim();
+
+    if (!(await verifyPin(curr))) {
+      showToast("Current PIN is incorrect.", "error");
+      return;
     }
-
-    // Change PIN Form
-    const changePinForm = document.getElementById('form-change-pin');
-    if (changePinForm) {
-        changePinForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const currInput = document.getElementById('current-pin');
-            const newPinInput = document.getElementById('new-pin');
-            const confPinInput = document.getElementById('confirm-pin');
-
-            const curr = currInput.value.trim();
-            const newP = newPinInput.value.trim();
-            const confP = confPinInput.value.trim();
-
-            const isCurrentValid = await verifyPin(curr);
-            if (!isCurrentValid) {
-                showToast('Current PIN is incorrect', 'error');
-                currInput.focus();
-                return;
-            }
-            if (newP.length < 4 || newP.length > 12) {
-                showToast('New PIN must be between 4 and 12 characters', 'error');
-                newPinInput.focus();
-                return;
-            }
-            if (newP !== confP) {
-                showToast('New PIN and confirmation do not match', 'error');
-                confPinInput.focus();
-                return;
-            }
-
-            await storeSecurePin(newP);
-            showToast('Admin security PIN updated & cryptographically secured!', 'success');
-            changePinForm.reset();
-
-            // Reset toggles back to password state
-            document.querySelectorAll('#form-change-pin .pin-toggle-btn i').forEach(icon => {
-                icon.classList.remove('fa-eye-slash');
-                icon.classList.add('fa-eye');
-            });
-            document.querySelectorAll('#form-change-pin input').forEach(input => {
-                input.type = 'password';
-            });
-        });
+    if (next.length < 4 || next.length > 12) {
+      showToast("New PIN must be between 4 and 12 characters.", "error");
+      return;
     }
+    if (next !== conf) {
+      showToast("New PIN and confirmation do not match.", "error");
+      return;
+    }
+    await storeSecurePin(next);
+    e.target.reset();
+    showToast("Security PIN updated.", "success");
+  });
 }
 
 // =============================================================================
-// 2. Data Loading and Population
+// 2. Tabs & Mobile Sidebar
 // =============================================================================
-function loadPortfolioData() {
-    currentData = (typeof getPortfolioData === 'function')
-        ? getPortfolioData()
-        : JSON.parse(JSON.stringify(window.defaultPortfolioData || {}));
-
-    populateAllSections();
-    updateOverviewStats();
-}
-
-function populateAllSections() {
-    if (!currentData) return;
-
-    // 1. Hero
-    if (currentData.hero) {
-        const h = currentData.hero;
-        setVal('hero-terminal', h.terminalTag || '');
-        setVal('hero-name-input', h.name || '');
-        setVal('hero-desc-input', h.description || '');
-        setVal('hero-cv-url', h.cvUrl || '');
-        setVal('hero-cv-name', h.cvFilename || '');
-
-        renderTagsList('hero-roles-manager', 'hero-role-input', h.roles || [], (newRoles) => {
-            currentData.hero.roles = newRoles;
-        });
-    }
-
-    // 2. About & Education
-    if (currentData.about) {
-        const a = currentData.about;
-        setVal('about-img-url', a.profileImage || '');
-        updateImagePreview('about-img-preview', a.profileImage || 'assets/image.jpg');
-        setVal('about-lead-input', a.leadParagraph || '');
-        setVal('about-paragraphs-input', (a.paragraphs || []).join('\n\n'));
-
-        renderAboutStatsEditor();
-        renderEducationManager();
-
-        renderTagsList('coursework-tags-manager', 'coursework-tag-input', a.coursework || [], (newCoursework) => {
-            currentData.about.coursework = newCoursework;
-        });
-    }
-
-    // 3. Work Experience
-    renderExperienceManager();
-
-    // 4. Skills
-    renderSkillsManager();
-
-    // 5. Projects Studio
-    renderProjectsManager();
-
-    // 6. Contact
-    if (currentData.contact) {
-        const c = currentData.contact;
-        setVal('contact-subtitle-input', c.subtitle || '');
-        setVal('contact-desc-input', c.description || '');
-        setVal('contact-email-input', c.email || '');
-        setVal('contact-phone-input', c.phone || '');
-        setVal('contact-loc-input', c.location || '');
-
-        if (c.socials) {
-            setVal('contact-github-input', c.socials.github || '');
-            setVal('contact-linkedin-input', c.socials.linkedin || '');
-        }
-
-        if (c.emailService) {
-            setVal('contact-email-provider', c.emailService.provider || 'web3forms');
-            setVal('contact-recipient-email', c.emailService.recipientEmail || c.email || '');
-            setVal('contact-access-key', c.emailService.accessKey || '');
-        } else {
-            setVal('contact-email-provider', 'web3forms');
-            setVal('contact-recipient-email', c.email || '');
-            setVal('contact-access-key', '');
-        }
-    }
-
-    // GitHub Settings
-    const savedGh = JSON.parse(localStorage.getItem('studio_gh_config') || '{}');
-    if (savedGh.token) setVal('gh-token', savedGh.token);
-    if (savedGh.repo) setVal('gh-repo', savedGh.repo);
-    if (savedGh.branch) setVal('gh-branch', savedGh.branch);
-    if (savedGh.msg) setVal('gh-commit-msg', savedGh.msg);
-}
-
-function updateOverviewStats() {
-    setText('count-projects', (currentData.projects || []).length);
-    setText('count-experience', (currentData.experience || []).length);
-    setText('count-skills', (currentData.skills || []).length);
-}
-
-// =============================================================================
-// 3. Tab Navigation & Topbar Controller
-// =============================================================================
-function initTabNavigation() {
-    const tabBtns = document.querySelectorAll('.nav-tab-btn');
-    tabBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            const targetTab = btn.getAttribute('data-tab');
-            switchTab(targetTab);
-        });
-    });
-}
+const TAB_TITLES = {
+  overview: ["Studio Overview", "Manage your redesigned portfolio and case-study pages in real time."],
+  hero: ["Profile & Hero", "Edit your name, portrait, headlines, availability badge, focus areas, and CV link."],
+  about: ["About & Education", "Update your introduction, highlights, coursework, and academic timeline."],
+  experience: ["Work Experience", "Manage roles, companies, periods, and bullet points."],
+  skills: ["Technical Expertise", "Organize skill categories and badges."],
+  projects: ["Projects & Case Studies", "Reorder projects, edit case-study writeups, and configure SVG architecture diagrams."],
+  contact: ["Contact & Email", "Update contact info, social profiles, and delivery service configuration."],
+  sync: ["GitHub Sync & Backup", "Commit changes directly to src/data/portfolio.js or download backups."],
+  settings: ["Security & PIN", "Update the PBKDF2-protected PIN for Portfolio Studio."]
+};
 
 function switchTab(tabId) {
-    const tabBtns = document.querySelectorAll('.nav-tab-btn');
-    const tabPanes = document.querySelectorAll('.tab-pane');
+  document.querySelectorAll(".nav-tab-btn").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.getAttribute("data-tab") === tabId);
+  });
+  document.querySelectorAll(".tab-pane").forEach((pane) => {
+    pane.classList.toggle("is-active", pane.id === `tab-${tabId}`);
+  });
+  const meta = TAB_TITLES[tabId];
+  if (meta) {
+    setText("topbar-title", meta[0]);
+    setText("topbar-subtitle", meta[1]);
+  }
+  closeMobileSidebar();
+}
 
-    tabBtns.forEach(b => b.classList.remove('active'));
-    tabPanes.forEach(p => p.classList.remove('active'));
+function closeMobileSidebar() {
+  document.getElementById("admin-sidebar")?.classList.remove("is-open");
+  document.getElementById("admin-sidebar-backdrop")?.classList.remove("is-open");
+}
 
-    const activeBtn = document.querySelector(`.nav-tab-btn[data-tab="${tabId}"]`);
-    const activePane = document.getElementById(`tab-${tabId}`);
-
-    if (activeBtn) activeBtn.classList.add('active');
-    if (activePane) activePane.classList.add('active');
-
-    // Update topbar titles
-    const titles = {
-        overview: { title: 'Studio Overview', subtitle: 'Manage and customize your portfolio data in real-time' },
-        hero: { title: 'Hero Section', subtitle: 'Customize greetings, dynamic typing roles, and resume links' },
-        about: { title: 'About & Education', subtitle: 'Update profile photo, biography, key statistics, and degrees' },
-        experience: { title: 'Work Experience', subtitle: 'Manage career milestones, roles, and achievements' },
-        skills: { title: 'Technical Stack', subtitle: 'Organize skills, tools, and technical proficiency badges' },
-        projects: { title: 'Projects Studio', subtitle: 'Add, drop, and drag to reorder portfolio projects' },
-        contact: { title: 'Contact & Socials', subtitle: 'Update email, phone, location, and social profiles' },
-        sync: { title: 'GitHub Sync & Backup', subtitle: 'Deploy changes to GitHub Pages or download code files' },
-        settings: { title: 'Security Settings', subtitle: 'Update your portfolio admin security PIN' }
-    };
-
-    if (titles[tabId]) {
-        setText('topbar-title', titles[tabId].title);
-        setText('topbar-subtitle', titles[tabId].subtitle);
-    }
+function initTabs() {
+  document.querySelectorAll(".nav-tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
+  });
+  document.querySelectorAll("[data-jump-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.getAttribute("data-jump-tab")));
+  });
+  document.getElementById("admin-menu-open")?.addEventListener("click", () => {
+    document.getElementById("admin-sidebar")?.classList.add("is-open");
+    document.getElementById("admin-sidebar-backdrop")?.classList.add("is-open");
+  });
+  document.getElementById("admin-sidebar-backdrop")?.addEventListener("click", closeMobileSidebar);
 }
 
 // =============================================================================
-// 4. Section Renderers and Interactive Managers
+// 3. Load & Populate All Sections
 // =============================================================================
+function cloneDeep(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
 
-// --- A. Tags Input Component ---
-function renderTagsList(containerId, inputId, tagsArray, onChange) {
-    const container = document.getElementById(containerId);
-    const input = document.getElementById(inputId);
-    if (!container || !input) return;
+function loadData() {
+  currentData = cloneDeep(getActivePortfolioData());
+  populateAll();
+  updateOverview();
+}
 
-    // Clear existing badges
-    container.querySelectorAll('.tag-badge').forEach(b => b.remove());
+function updateOverview() {
+  setText("count-projects", (currentData.projects || []).length);
+  setText("count-experience", (currentData.experience || []).length);
+  setText("count-education", (currentData.education || []).length);
+  setText("count-skills", (currentData.skills || []).length);
+  const hasLocal = Boolean(localStorage.getItem(PORTFOLIO_STORAGE_KEY));
+  setText("stats-storage-state", hasLocal ? "Local Edits Active" : "Bundled Defaults");
+}
 
-    tagsArray.forEach((tag, idx) => {
-        const badge = document.createElement('span');
-        badge.className = 'tag-badge';
-        badge.innerHTML = `
-            ${escapeHtml(tag)}
-            <i class="fa-solid fa-xmark tag-remove" data-index="${idx}"></i>
-        `;
-        badge.querySelector('.tag-remove').addEventListener('click', (e) => {
-            e.stopPropagation();
-            tagsArray.splice(idx, 1);
-            renderTagsList(containerId, inputId, tagsArray, onChange);
-            if (onChange) onChange(tagsArray);
-        });
-        container.insertBefore(badge, input);
+function populateAll() {
+  const p = currentData.profile || {};
+  setVal("hero-name", p.name || "");
+  setVal("hero-wordmark", p.wordmark || "LJ.");
+  setVal("hero-headline", p.headline || "");
+  setVal("hero-supporting", p.supportingHeadline || "");
+  setVal("hero-description", p.description || "");
+  setVal("hero-availability-label", (p.availability && p.availability.label) || "");
+  const availCheck = document.getElementById("hero-availability-show");
+  if (availCheck) availCheck.checked = Boolean(p.availability && p.availability.show);
+  setVal("hero-institution", p.institution || "");
+  setVal("hero-country", p.country || "");
+  setVal("hero-cv-url", p.cvUrl || "");
+  setVal("hero-cv-filename", p.cvFilename || "");
+  setVal("hero-portrait-url", p.portrait || "");
+  const portraitPreview = document.getElementById("hero-portrait-preview");
+  if (portraitPreview) portraitPreview.src = p.portrait || "/assets/image.jpg";
+
+  renderTagsList("hero-focus-manager", "hero-focus-input", (p.focusAreas = p.focusAreas || []));
+
+  // About
+  const a = currentData.about || {};
+  setVal("about-lead", a.lead || "");
+  renderAboutBlocks();
+  renderAboutHighlights();
+  renderTagsList("coursework-tags-manager", "coursework-tag-input", (a.coursework = a.coursework || []));
+
+  // Education, Experience, Skills, Projects
+  renderEducation();
+  renderExperience();
+  renderSkills();
+  renderProjectsList();
+
+  // Contact
+  const c = currentData.contact || {};
+  setVal("contact-heading", c.heading || "");
+  setVal("contact-subheading", c.subheading || "");
+  setVal("contact-description", c.description || "");
+  setVal("contact-email", c.email || "");
+  setVal("contact-phone", c.phone || "");
+  setVal("contact-location", c.location || "");
+  setVal("contact-github", (p.socials && p.socials.github) || "");
+  setVal("contact-linkedin", (p.socials && p.socials.linkedin) || "");
+
+  const es = c.emailService || {};
+  setVal("contact-provider", es.provider || "web3forms");
+  setVal("contact-recipient", es.recipientEmail || c.email || "");
+  setVal("contact-access-key", es.accessKey || "");
+
+  // Saved GitHub sync config
+  try {
+    const gh = JSON.parse(localStorage.getItem("studio_gh_config") || "{}");
+    if (gh.token) setVal("gh-token", gh.token);
+    if (gh.repo) setVal("gh-repo", gh.repo);
+    if (gh.branch) setVal("gh-branch", gh.branch);
+    if (gh.msg) setVal("gh-commit-msg", gh.msg);
+  } catch {
+    // ignore
+  }
+}
+
+// --- Reusable Tags Component ---
+function renderTagsList(containerId, inputId, arr) {
+  const container = document.getElementById(containerId);
+  const input = document.getElementById(inputId);
+  if (!container || !input) return;
+
+  container.querySelectorAll(".tag-badge").forEach((b) => b.remove());
+  arr.forEach((tag, idx) => {
+    const badge = document.createElement("span");
+    badge.className = "tag-badge";
+    badge.innerHTML = `${escapeHtml(tag)} <button type="button" class="tag-remove" aria-label="Remove ${escapeHtml(tag)}">&times;</button>`;
+    badge.querySelector(".tag-remove").addEventListener("click", () => {
+      arr.splice(idx, 1);
+      renderTagsList(containerId, inputId, arr);
     });
+    container.insertBefore(badge, input);
+  });
 
-    input.onkeydown = (e) => {
-        if (e.key === 'Enter' || e.key === ',') {
-            e.preventDefault();
-            const val = input.value.trim().replace(/^,|,$/g, '');
-            if (val && !tagsArray.includes(val)) {
-                tagsArray.push(val);
-                input.value = '';
-                renderTagsList(containerId, inputId, tagsArray, onChange);
-                if (onChange) onChange(tagsArray);
-            }
-        }
-    };
+  input.onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === ",") {
+      e.preventDefault();
+      const val = input.value.trim().replace(/^,|,$/g, "");
+      if (val && !arr.includes(val)) {
+        arr.push(val);
+        input.value = "";
+        renderTagsList(containerId, inputId, arr);
+      }
+    }
+  };
 }
 
-// --- B. About Stats Editor ---
-function renderAboutStatsEditor() {
-    const grid = document.getElementById('about-stats-editor-grid');
-    if (!grid) return;
-
-    const stats = currentData.about.stats || [];
-    grid.innerHTML = stats.map((stat, idx) => `
-        <div class="dynamic-item-card">
-            <div class="form-group">
-                <label class="form-label">Stat Label</label>
-                <input type="text" class="form-control stat-label-input" data-idx="${idx}" value="${escapeHtml(stat.label)}">
-            </div>
-            <div class="form-group">
-                <label class="form-label">Stat Value</label>
-                <input type="text" class="form-control stat-val-input" data-idx="${idx}" value="${escapeHtml(stat.value)}">
-            </div>
+// --- About Blocks ---
+function renderAboutBlocks() {
+  const wrap = document.getElementById("about-blocks-manager");
+  if (!wrap) return;
+  const blocks = (currentData.about.blocks = currentData.about.blocks || []);
+  wrap.innerHTML = blocks
+    .map(
+      (b, idx) => `
+      <div class="dynamic-item-card">
+        <div class="form-grid">
+          <div class="form-group full-width">
+            <label class="form-label">Block Title</label>
+            <input type="text" class="form-control ab-title" data-idx="${idx}" value="${escapeHtml(b.title)}">
+          </div>
+          <div class="form-group full-width">
+            <label class="form-label">Body Text</label>
+            <textarea class="form-control ab-body" data-idx="${idx}" rows="2">${escapeHtml(b.body)}</textarea>
+          </div>
         </div>
-    `).join('');
-
-    grid.querySelectorAll('.stat-label-input').forEach(input => {
-        input.addEventListener('input', (e) => {
-            const idx = parseInt(e.target.getAttribute('data-idx'));
-            currentData.about.stats[idx].label = e.target.value;
-        });
-    });
-
-    grid.querySelectorAll('.stat-val-input').forEach(input => {
-        input.addEventListener('input', (e) => {
-            const idx = parseInt(e.target.getAttribute('data-idx'));
-            currentData.about.stats[idx].value = e.target.value;
-        });
-    });
+      </div>`
+    )
+    .join("");
+  wrap.querySelectorAll(".ab-title").forEach((el) =>
+    el.addEventListener("input", () => {
+      blocks[Number(el.dataset.idx)].title = el.value;
+    })
+  );
+  wrap.querySelectorAll(".ab-body").forEach((el) =>
+    el.addEventListener("input", () => {
+      blocks[Number(el.dataset.idx)].body = el.value;
+    })
+  );
 }
 
-// --- C. Education Manager ---
-function renderEducationManager() {
-    const container = document.getElementById('education-items-manager');
-    if (!container) return;
-
-    const eduList = currentData.about.education || [];
-    container.innerHTML = eduList.map((edu, idx) => `
-        <div class="dynamic-item-card">
-            <div class="form-grid">
-                <div class="form-group">
-                    <label class="form-label">Degree / Level</label>
-                    <input type="text" class="form-control edu-degree-input" data-idx="${idx}" value="${escapeHtml(edu.degree)}">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Institution / School</label>
-                    <input type="text" class="form-control edu-school-input" data-idx="${idx}" value="${escapeHtml(edu.school)}">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Period</label>
-                    <input type="text" class="form-control edu-period-input" data-idx="${idx}" value="${escapeHtml(edu.period)}">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Grade / SGPA Badge (optional)</label>
-                    <input type="text" class="form-control edu-badge-input" data-idx="${idx}" value="${escapeHtml(edu.gradeBadge || '')}">
-                </div>
-            </div>
-            <div class="dynamic-item-actions">
-                <button class="btn btn-danger btn-sm btn-delete-edu" data-idx="${idx}">
-                    <i class="fa-solid fa-trash"></i> Delete
-                </button>
-            </div>
+// --- About Highlights ---
+function renderAboutHighlights() {
+  const wrap = document.getElementById("about-highlights-manager");
+  if (!wrap) return;
+  const items = (currentData.about.highlights = currentData.about.highlights || []);
+  wrap.innerHTML = items
+    .map(
+      (h, idx) => `
+      <div class="dynamic-item-card">
+        <div class="form-group" style="margin-bottom: 0.65rem;">
+          <label class="form-label">Value</label>
+          <input type="text" class="form-control hl-val" data-idx="${idx}" value="${escapeHtml(h.value)}">
         </div>
-    `).join('');
-
-    // Attach listeners
-    container.querySelectorAll('.edu-degree-input').forEach(el => {
-        el.addEventListener('input', (e) => {
-            currentData.about.education[parseInt(e.target.getAttribute('data-idx'))].degree = e.target.value;
-        });
-    });
-    container.querySelectorAll('.edu-school-input').forEach(el => {
-        el.addEventListener('input', (e) => {
-            currentData.about.education[parseInt(e.target.getAttribute('data-idx'))].school = e.target.value;
-        });
-    });
-    container.querySelectorAll('.edu-period-input').forEach(el => {
-        el.addEventListener('input', (e) => {
-            currentData.about.education[parseInt(e.target.getAttribute('data-idx'))].period = e.target.value;
-        });
-    });
-    container.querySelectorAll('.edu-badge-input').forEach(el => {
-        el.addEventListener('input', (e) => {
-            currentData.about.education[parseInt(e.target.getAttribute('data-idx'))].gradeBadge = e.target.value;
-        });
-    });
-    container.querySelectorAll('.btn-delete-edu').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            const idx = parseInt(btn.getAttribute('data-idx'));
-            currentData.about.education.splice(idx, 1);
-            renderEducationManager();
-        });
-    });
-
-    const addEduBtn = document.getElementById('btn-add-education');
-    if (addEduBtn) {
-        addEduBtn.onclick = () => {
-            currentData.about.education = currentData.about.education || [];
-            currentData.about.education.push({
-                degree: "New Degree",
-                school: "Institution Name",
-                period: "2024 — Present",
-                gradeBadge: ""
-            });
-            renderEducationManager();
-        };
-    }
-}
-
-// --- D. Experience Manager ---
-function renderExperienceManager() {
-    const container = document.getElementById('experience-items-manager');
-    if (!container) return;
-
-    const list = currentData.experience || [];
-    container.innerHTML = list.map((exp, idx) => `
-        <div class="dynamic-item-card">
-            <div class="form-grid">
-                <div class="form-group">
-                    <label class="form-label">Job Title</label>
-                    <input type="text" class="form-control exp-title-input" data-idx="${idx}" value="${escapeHtml(exp.title)}">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Role Subtitle / Focus</label>
-                    <input type="text" class="form-control exp-sub-input" data-idx="${idx}" value="${escapeHtml(exp.subtitle || '')}">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Company Name</label>
-                    <input type="text" class="form-control exp-comp-input" data-idx="${idx}" value="${escapeHtml(exp.company)}">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Company Website URL</label>
-                    <input type="url" class="form-control exp-compurl-input" data-idx="${idx}" value="${escapeHtml(exp.companyUrl || '')}">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Work Period</label>
-                    <input type="text" class="form-control exp-period-input" data-idx="${idx}" value="${escapeHtml(exp.period)}">
-                </div>
-                <div class="form-group full-width">
-                    <label class="form-label">Key Achievements / Bullet Points <span class="form-label-hint">One per line</span></label>
-                    <textarea class="form-control exp-details-input" data-idx="${idx}" rows="3">${(exp.details || []).map(escapeHtml).join('\n')}</textarea>
-                </div>
-            </div>
-            <div class="dynamic-item-actions">
-                <button class="btn btn-danger btn-sm btn-delete-exp" data-idx="${idx}">
-                    <i class="fa-solid fa-trash"></i> Delete Experience
-                </button>
-            </div>
+        <div class="form-group">
+          <label class="form-label">Label</label>
+          <input type="text" class="form-control hl-label" data-idx="${idx}" value="${escapeHtml(h.label)}">
         </div>
-    `).join('');
-
-    // Attach listeners
-    container.querySelectorAll('.exp-title-input').forEach(el => {
-        el.addEventListener('input', (e) => { currentData.experience[parseInt(e.target.getAttribute('data-idx'))].title = e.target.value; });
-    });
-    container.querySelectorAll('.exp-sub-input').forEach(el => {
-        el.addEventListener('input', (e) => { currentData.experience[parseInt(e.target.getAttribute('data-idx'))].subtitle = e.target.value; });
-    });
-    container.querySelectorAll('.exp-comp-input').forEach(el => {
-        el.addEventListener('input', (e) => { currentData.experience[parseInt(e.target.getAttribute('data-idx'))].company = e.target.value; });
-    });
-    container.querySelectorAll('.exp-compurl-input').forEach(el => {
-        el.addEventListener('input', (e) => { currentData.experience[parseInt(e.target.getAttribute('data-idx'))].companyUrl = e.target.value; });
-    });
-    container.querySelectorAll('.exp-period-input').forEach(el => {
-        el.addEventListener('input', (e) => { currentData.experience[parseInt(e.target.getAttribute('data-idx'))].period = e.target.value; });
-    });
-    container.querySelectorAll('.exp-details-input').forEach(el => {
-        el.addEventListener('input', (e) => {
-            const lines = e.target.value.split('\n').map(s => s.trim()).filter(Boolean);
-            currentData.experience[parseInt(e.target.getAttribute('data-idx'))].details = lines;
-        });
-    });
-    container.querySelectorAll('.btn-delete-exp').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            currentData.experience.splice(parseInt(btn.getAttribute('data-idx')), 1);
-            renderExperienceManager();
-            updateOverviewStats();
-        });
-    });
-
-    const addExpBtn = document.getElementById('btn-add-experience');
-    if (addExpBtn) {
-        addExpBtn.onclick = () => {
-            currentData.experience = currentData.experience || [];
-            currentData.experience.push({
-                id: `exp-${Date.now()}`,
-                title: "Software Engineer",
-                subtitle: "Engineering",
-                company: "Company Name",
-                companyUrl: "",
-                period: "2026",
-                details: ["Contributed to software features and collaborated with team members."]
-            });
-            renderExperienceManager();
-            updateOverviewStats();
-        };
-    }
-}
-
-// --- E. Skills Categories Manager ---
-function renderSkillsManager() {
-    const container = document.getElementById('skills-categories-manager');
-    if (!container) return;
-
-    const categories = currentData.skills || [];
-    container.innerHTML = categories.map((cat, idx) => `
-        <div class="dynamic-item-card">
-            <div class="form-grid">
-                <div class="form-group">
-                    <label class="form-label">Category Title</label>
-                    <input type="text" class="form-control skill-cat-title-input" data-idx="${idx}" value="${escapeHtml(cat.category)}">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">FontAwesome Icon Class</label>
-                    <input type="text" class="form-control skill-cat-icon-input" data-idx="${idx}" value="${escapeHtml(cat.icon || 'fa-solid fa-code')}">
-                </div>
-                <div class="form-group full-width">
-                    <label class="form-label">Skill Badges</label>
-                    <div class="tags-manager" id="skill-tags-manager-${idx}">
-                        <input type="text" id="skill-tag-input-${idx}" class="tag-input" placeholder="Add skill (e.g. Python)...">
-                    </div>
-                </div>
-            </div>
-            <div class="dynamic-item-actions">
-                <button class="btn btn-danger btn-sm btn-delete-skill-cat" data-idx="${idx}">
-                    <i class="fa-solid fa-trash"></i> Delete Category
-                </button>
-            </div>
+        <div class="dynamic-item-actions">
+          <button type="button" class="btn btn-danger btn-sm hl-del" data-idx="${idx}">Delete</button>
         </div>
-    `).join('');
-
-    categories.forEach((cat, idx) => {
-        renderTagsList(`skill-tags-manager-${idx}`, `skill-tag-input-${idx}`, cat.items || [], (newItems) => {
-            currentData.skills[idx].items = newItems;
-        });
-    });
-
-    container.querySelectorAll('.skill-cat-title-input').forEach(el => {
-        el.addEventListener('input', (e) => {
-            currentData.skills[parseInt(e.target.getAttribute('data-idx'))].category = e.target.value;
-        });
-    });
-    container.querySelectorAll('.skill-cat-icon-input').forEach(el => {
-        el.addEventListener('input', (e) => {
-            currentData.skills[parseInt(e.target.getAttribute('data-idx'))].icon = e.target.value;
-        });
-    });
-    container.querySelectorAll('.btn-delete-skill-cat').forEach(btn => {
-        btn.addEventListener('click', () => {
-            currentData.skills.splice(parseInt(btn.getAttribute('data-idx')), 1);
-            renderSkillsManager();
-            updateOverviewStats();
-        });
-    });
-
-    const addSkillBtn = document.getElementById('btn-add-skill-cat');
-    if (addSkillBtn) {
-        addSkillBtn.onclick = () => {
-            currentData.skills = currentData.skills || [];
-            currentData.skills.push({
-                id: `skill-cat-${Date.now()}`,
-                category: "New Skill Group",
-                icon: "fa-solid fa-code",
-                items: ["Skill 1", "Skill 2"]
-            });
-            renderSkillsManager();
-            updateOverviewStats();
-        };
-    }
+      </div>`
+    )
+    .join("");
+  wrap.querySelectorAll(".hl-val").forEach((el) =>
+    el.addEventListener("input", () => {
+      items[Number(el.dataset.idx)].value = el.value;
+    })
+  );
+  wrap.querySelectorAll(".hl-label").forEach((el) =>
+    el.addEventListener("input", () => {
+      items[Number(el.dataset.idx)].label = el.value;
+    })
+  );
+  wrap.querySelectorAll(".hl-del").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      items.splice(Number(btn.dataset.idx), 1);
+      renderAboutHighlights();
+    })
+  );
 }
 
-// --- F. Projects Studio & Drag-and-Drop Reordering ---
-function renderProjectsManager() {
-    const listContainer = document.getElementById('projects-manager-list');
-    if (!listContainer) return;
-
-    const projects = currentData.projects || [];
-    listContainer.innerHTML = '';
-
-    projects.forEach((proj, idx) => {
-        const row = document.createElement('div');
-        row.className = 'project-item-row';
-        row.draggable = true;
-        row.setAttribute('data-id', proj.id || `proj-${idx}`);
-        row.setAttribute('data-index', idx);
-
-        row.innerHTML = `
-            <div class="project-drag-handle" title="Drag to reorder"><i class="fa-solid fa-grip-vertical"></i></div>
-            <div class="project-row-thumb">
-                ${proj.image ? `<img src="${escapeHtml(proj.image)}" alt="${escapeHtml(proj.title)}">` : `<i class="${escapeHtml(proj.icon || 'fa-solid fa-code')}"></i>`}
-            </div>
-            <div class="project-row-info">
-                <div class="project-row-title">
-                    <span>${escapeHtml(proj.title)}</span>
-                    <span class="project-row-cat-badge">${escapeHtml(proj.category || 'ml')}</span>
-                    ${proj.year ? `<span style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">${escapeHtml(proj.year)}</span>` : ''}
-                </div>
-                <p class="project-row-desc">${escapeHtml(proj.description || '')}</p>
-            </div>
-            <div class="project-row-actions">
-                <button class="btn btn-secondary btn-sm btn-edit-proj" data-index="${idx}"><i class="fa-solid fa-pen-to-square"></i> Edit</button>
-                <button class="btn btn-danger btn-sm btn-del-proj" data-index="${idx}"><i class="fa-solid fa-trash"></i> Drop</button>
-            </div>
-        `;
-
-        // Attach Drag and Drop Events
-        setupRowDragAndDrop(row, listContainer);
-
-        // Edit button
-        row.querySelector('.btn-edit-proj').addEventListener('click', () => {
-            openProjectEditor(idx);
-        });
-
-        // Delete button
-        row.querySelector('.btn-del-proj').addEventListener('click', () => {
-            if (confirm(`Are you sure you want to drop project "${proj.title}"?`)) {
-                currentData.projects.splice(idx, 1);
-                renderProjectsManager();
-                updateOverviewStats();
-                showToast(`Project "${proj.title}" dropped.`, 'info');
-            }
-        });
-
-        listContainer.appendChild(row);
-    });
-
-    // Add Project Modal Trigger
-    const addProjBtn = document.getElementById('btn-add-project');
-    if (addProjBtn) {
-        addProjBtn.onclick = () => {
-            openProjectEditor(-1); // -1 for new project
-        };
-    }
+// --- Education ---
+function renderEducation() {
+  const wrap = document.getElementById("education-items-manager");
+  if (!wrap) return;
+  const list = (currentData.education = currentData.education || []);
+  wrap.innerHTML = list
+    .map(
+      (edu, idx) => `
+      <div class="dynamic-item-card">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Degree / Qualification</label>
+            <input type="text" class="form-control edu-deg" data-idx="${idx}" value="${escapeHtml(edu.degree)}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Institution</label>
+            <input type="text" class="form-control edu-inst" data-idx="${idx}" value="${escapeHtml(edu.institution)}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Period</label>
+            <input type="text" class="form-control edu-per" data-idx="${idx}" value="${escapeHtml(edu.period)}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Badge (e.g. GPA: 3.70 or 3As)</label>
+            <input type="text" class="form-control edu-badge" data-idx="${idx}" value="${escapeHtml(edu.badge || "")}">
+          </div>
+          <div class="form-group full-width">
+            <label class="form-label">Notes (optional)</label>
+            <textarea class="form-control edu-notes" data-idx="${idx}" rows="2">${escapeHtml(edu.notes || "")}</textarea>
+          </div>
+        </div>
+        <div class="dynamic-item-actions">
+          <button type="button" class="btn btn-danger btn-sm edu-del" data-idx="${idx}">Delete Entry</button>
+        </div>
+      </div>`
+    )
+    .join("");
+  wrap.querySelectorAll(".edu-deg").forEach((el) =>
+    el.addEventListener("input", () => (list[Number(el.dataset.idx)].degree = el.value))
+  );
+  wrap.querySelectorAll(".edu-inst").forEach((el) =>
+    el.addEventListener("input", () => (list[Number(el.dataset.idx)].institution = el.value))
+  );
+  wrap.querySelectorAll(".edu-per").forEach((el) =>
+    el.addEventListener("input", () => (list[Number(el.dataset.idx)].period = el.value))
+  );
+  wrap.querySelectorAll(".edu-badge").forEach((el) =>
+    el.addEventListener("input", () => (list[Number(el.dataset.idx)].badge = el.value))
+  );
+  wrap.querySelectorAll(".edu-notes").forEach((el) =>
+    el.addEventListener("input", () => (list[Number(el.dataset.idx)].notes = el.value))
+  );
+  wrap.querySelectorAll(".edu-del").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      list.splice(Number(btn.dataset.idx), 1);
+      renderEducation();
+      updateOverview();
+    })
+  );
 }
 
-// Drag and Drop Logic
-function setupRowDragAndDrop(row, container) {
-    row.addEventListener('dragstart', (e) => {
-        dragSrcEl = row;
-        row.classList.add('dragging');
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/html', row.outerHTML);
-    });
+// --- Experience ---
+function renderExperience() {
+  const wrap = document.getElementById("experience-items-manager");
+  if (!wrap) return;
+  const list = (currentData.experience = currentData.experience || []);
+  wrap.innerHTML = list
+    .map(
+      (exp, idx) => `
+      <div class="dynamic-item-card">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Role Title</label>
+            <input type="text" class="form-control exp-title" data-idx="${idx}" value="${escapeHtml(exp.title)}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Role Focus (optional)</label>
+            <input type="text" class="form-control exp-role" data-idx="${idx}" value="${escapeHtml(exp.roleDetail || "")}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Company</label>
+            <input type="text" class="form-control exp-comp" data-idx="${idx}" value="${escapeHtml(exp.company)}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Company URL (optional)</label>
+            <input type="url" class="form-control exp-url" data-idx="${idx}" value="${escapeHtml(exp.companyUrl || "")}">
+          </div>
+          <div class="form-group full-width">
+            <label class="form-label">Period</label>
+            <input type="text" class="form-control exp-per" data-idx="${idx}" value="${escapeHtml(exp.period)}">
+          </div>
+          <div class="form-group full-width">
+            <label class="form-label">Bullet Points <span class="form-label-hint">One per line</span></label>
+            <textarea class="form-control exp-det" data-idx="${idx}" rows="3">${(exp.details || []).map(escapeHtml).join("\n")}</textarea>
+          </div>
+        </div>
+        <div class="dynamic-item-actions">
+          <button type="button" class="btn btn-danger btn-sm exp-del" data-idx="${idx}">Delete Experience</button>
+        </div>
+      </div>`
+    )
+    .join("");
+  wrap.querySelectorAll(".exp-title").forEach((el) =>
+    el.addEventListener("input", () => (list[Number(el.dataset.idx)].title = el.value))
+  );
+  wrap.querySelectorAll(".exp-role").forEach((el) =>
+    el.addEventListener("input", () => (list[Number(el.dataset.idx)].roleDetail = el.value))
+  );
+  wrap.querySelectorAll(".exp-comp").forEach((el) =>
+    el.addEventListener("input", () => (list[Number(el.dataset.idx)].company = el.value))
+  );
+  wrap.querySelectorAll(".exp-url").forEach((el) =>
+    el.addEventListener("input", () => (list[Number(el.dataset.idx)].companyUrl = el.value))
+  );
+  wrap.querySelectorAll(".exp-per").forEach((el) =>
+    el.addEventListener("input", () => (list[Number(el.dataset.idx)].period = el.value))
+  );
+  wrap.querySelectorAll(".exp-det").forEach((el) =>
+    el.addEventListener("input", () => {
+      list[Number(el.dataset.idx)].details = el.value
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    })
+  );
+  wrap.querySelectorAll(".exp-del").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      list.splice(Number(btn.dataset.idx), 1);
+      renderExperience();
+      updateOverview();
+    })
+  );
+}
 
-    row.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'move';
-        const targetRow = e.target.closest('.project-item-row');
-        if (targetRow && targetRow !== dragSrcEl) {
-            const rect = targetRow.getBoundingClientRect();
-            const next = (e.clientY - rect.top) / (rect.bottom - rect.top) > 0.5;
-            container.insertBefore(dragSrcEl, next && targetRow.nextSibling || targetRow);
-        }
-    });
+// --- Skills ---
+function renderSkills() {
+  const wrap = document.getElementById("skills-categories-manager");
+  if (!wrap) return;
+  const list = (currentData.skills = currentData.skills || []);
+  wrap.innerHTML = list
+    .map(
+      (cat, idx) => `
+      <div class="dynamic-item-card">
+        <div class="form-group" style="margin-bottom: 0.85rem;">
+          <label class="form-label">Category Name</label>
+          <input type="text" class="form-control sk-cat" data-idx="${idx}" value="${escapeHtml(cat.category)}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Skills <span class="form-label-hint">Press Enter to add</span></label>
+          <div class="tags-manager" id="sk-tags-${idx}">
+            <input type="text" id="sk-input-${idx}" class="tag-input" placeholder="Add skill...">
+          </div>
+        </div>
+        <div class="dynamic-item-actions">
+          <button type="button" class="btn btn-danger btn-sm sk-del" data-idx="${idx}">Delete Category</button>
+        </div>
+      </div>`
+    )
+    .join("");
+  list.forEach((cat, idx) => {
+    cat.items = cat.items || [];
+    renderTagsList(`sk-tags-${idx}`, `sk-input-${idx}`, cat.items);
+  });
+  wrap.querySelectorAll(".sk-cat").forEach((el) =>
+    el.addEventListener("input", () => (list[Number(el.dataset.idx)].category = el.value))
+  );
+  wrap.querySelectorAll(".sk-del").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      list.splice(Number(btn.dataset.idx), 1);
+      renderSkills();
+      updateOverview();
+    })
+  );
+}
 
-    row.addEventListener('dragend', () => {
-        row.classList.remove('dragging');
-        // Re-calculate the projects array based on new DOM order
-        const reordered = [];
-        container.querySelectorAll('.project-item-row').forEach(item => {
-            const projId = item.getAttribute('data-id');
-            const found = currentData.projects.find(p => (p.id || '') === projId);
-            if (found) reordered.push(found);
+// --- Projects List (Drag & Drop) ---
+function renderProjectsList() {
+  const wrap = document.getElementById("projects-manager-list");
+  if (!wrap) return;
+  const list = (currentData.projects = currentData.projects || []);
+  wrap.innerHTML = "";
+
+  list.forEach((proj, idx) => {
+    const row = document.createElement("div");
+    row.className = "project-item-row";
+    row.draggable = true;
+    row.dataset.slug = proj.slug || `proj-${idx}`;
+
+    row.innerHTML = `
+      <span class="project-drag-handle" title="Drag to reorder" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+      </span>
+      <div class="project-row-thumb">
+        ${proj.image ? `<img src="${escapeHtml(proj.image)}" alt="${escapeHtml(proj.title)}">` : "No img"}
+      </div>
+      <div class="project-row-info">
+        <div class="project-row-title">
+          <span>${escapeHtml(proj.title)}</span>
+          <span class="project-row-cat-badge">${escapeHtml(proj.category || "web")}</span>
+          <span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--text-muted);">${escapeHtml(proj.year || "")}</span>
+        </div>
+        <p class="project-row-desc">${escapeHtml(proj.summary || "")}</p>
+      </div>
+      <div class="project-row-actions">
+        ${proj.caseStudyUrl ? `<a href="${escapeHtml(proj.caseStudyUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">View &nearr;</a>` : ""}
+        <button type="button" class="btn btn-secondary btn-sm btn-edit-proj">Edit</button>
+        <button type="button" class="btn btn-danger btn-sm btn-del-proj">Drop</button>
+      </div>
+    `;
+
+    row.addEventListener("dragstart", (e) => {
+      dragSrcEl = row;
+      row.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+    });
+    row.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      const target = e.target.closest(".project-item-row");
+      if (target && target !== dragSrcEl) {
+        const rect = target.getBoundingClientRect();
+        const after = (e.clientY - rect.top) / rect.height > 0.5;
+        wrap.insertBefore(dragSrcEl, after ? target.nextSibling : target);
+      }
+    });
+    row.addEventListener("dragend", () => {
+      row.classList.remove("dragging");
+      const reordered = [];
+      wrap.querySelectorAll(".project-item-row").forEach((el) => {
+        const found = list.find((p) => (p.slug || "") === el.dataset.slug);
+        if (found) reordered.push(found);
+      });
+      if (reordered.length === list.length) {
+        reordered.forEach((p, i) => {
+          p.number = String(i + 1).padStart(2, "0");
         });
-
-        if (reordered.length === currentData.projects.length) {
-            currentData.projects = reordered;
-            renderProjectsManager();
-            showToast('Project order updated! Click "Save Changes" to apply.', 'info');
-        }
+        currentData.projects = reordered;
+        renderProjectsList();
+        showToast("Project order updated. Click Save Changes to persist.", "info");
+      }
     });
+
+    row.querySelector(".btn-edit-proj").addEventListener("click", () => openProjectModal(idx));
+    row.querySelector(".btn-del-proj").addEventListener("click", () => {
+      if (confirm(`Remove project "${proj.title}" from the portfolio?`)) {
+        list.splice(idx, 1);
+        list.forEach((p, i) => (p.number = String(i + 1).padStart(2, "0")));
+        renderProjectsList();
+        updateOverview();
+        showToast(`Removed "${proj.title}".`, "info");
+      }
+    });
+
+    wrap.appendChild(row);
+  });
 }
 
 // =============================================================================
-// 5. Project Editor Modal & Image Upload Handling
+// 4. Project & Case Study + Diagram Modal
 // =============================================================================
-let editingProjectTags = [];
+function openProjectModal(index) {
+  editingProjectIndex = index;
+  const modal = document.getElementById("modal-project");
+  const isNew = index < 0;
+  const proj = isNew
+    ? {
+        slug: `project-${Date.now()}`,
+        number: String((currentData.projects || []).length + 1).padStart(2, "0"),
+        title: "",
+        shortTitle: "",
+        category: "web",
+        categoryLabel: "",
+        year: String(new Date().getFullYear()),
+        teamContext: "",
+        image: "",
+        imageAlt: "",
+        summary: "",
+        tags: [],
+        githubUrl: "",
+        githubRepo: "",
+        liveUrl: "",
+        caseStudyUrl: "",
+        overview: "",
+        problem: "",
+        objectives: [],
+        implementation: [],
+        contributionNote: "",
+        diagram: { id: "", title: "", description: "", note: "", nodes: [] }
+      }
+    : currentData.projects[index];
 
-function openProjectEditor(index) {
-    const modal = document.getElementById('modal-project');
-    const modalTitle = document.getElementById('modal-project-title');
-    const saveBtn = document.getElementById('btn-save-project');
+  setText("modal-project-title", isNew ? "Add New Project" : `Edit: ${proj.shortTitle || proj.title}`);
+  setVal("proj-title", proj.title || "");
+  setVal("proj-short-title", proj.shortTitle || "");
+  setVal("proj-slug", proj.slug || "");
+  setVal("proj-category", proj.category || "web");
+  setVal("proj-category-label", proj.categoryLabel || "");
+  setVal("proj-year", proj.year || "");
+  setVal("proj-team", proj.teamContext || "");
+  setVal("proj-img-url", proj.image || "");
+  setVal("proj-img-alt", proj.imageAlt || "");
+  setVal("proj-summary", proj.summary || "");
+  setVal("proj-gh-repo", proj.githubRepo || "");
+  setVal("proj-gh-url", proj.githubUrl || "");
+  setVal("proj-live-url", proj.liveUrl || "");
 
-    let proj = null;
-    if (index >= 0 && currentData.projects[index]) {
-        proj = currentData.projects[index];
-        modalTitle.innerHTML = '<i class="fa-solid fa-pen-to-square" style="color: var(--primary-color);"></i> Edit Project';
-        setVal('proj-edit-id', proj.id || `proj-${index}`);
-    } else {
-        proj = {
-            id: `proj-${Date.now()}`,
-            title: '',
-            category: 'web',
-            year: new Date().getFullYear().toString(),
-            type: '',
-            icon: 'fa-solid fa-code',
-            image: '',
-            description: '',
-            tags: [],
-            githubUrl: '',
-            liveUrl: ''
-        };
-        modalTitle.innerHTML = '<i class="fa-solid fa-plus" style="color: var(--primary-color);"></i> Add New Project';
-        setVal('proj-edit-id', proj.id);
-    }
+  setVal("proj-overview", proj.overview || "");
+  setVal("proj-problem", proj.problem || "");
+  setVal("proj-objectives", (proj.objectives || []).join("\n"));
+  setVal("proj-implementation", (proj.implementation || []).join("\n"));
+  setVal("proj-contribution", proj.contributionNote || "");
 
-    setVal('proj-edit-title', proj.title || '');
-    setVal('proj-edit-category', proj.category || 'web');
-    setVal('proj-edit-year', proj.year || '');
-    setVal('proj-edit-type', proj.type || '');
-    setVal('proj-edit-img-url', proj.image || '');
-    setVal('proj-edit-icon', proj.icon || 'fa-solid fa-code');
-    setVal('proj-edit-desc', proj.description || '');
-    setVal('proj-edit-github', proj.githubUrl || '');
-    setVal('proj-edit-live', proj.liveUrl || '');
+  const diag = proj.diagram || {};
+  setVal("proj-diag-title", diag.title || "");
+  setVal("proj-diag-note", diag.note || "");
 
-    updateProjectModalVisualPreview(proj.image, proj.icon);
+  editingProjectTags = [...(proj.tags || [])];
+  renderTagsList("proj-tags-manager", "proj-tag-input", editingProjectTags);
 
-    editingProjectTags = [...(proj.tags || [])];
-    renderTagsList('proj-tags-manager', 'proj-tag-input', editingProjectTags, (newTags) => {
-        editingProjectTags = newTags;
-    });
+  editingDiagramNodes = cloneDeep(diag.nodes || []);
+  renderDiagramNodesEditor();
 
-    // Image URL input changes
-    document.getElementById('proj-edit-img-url').oninput = (e) => {
-        updateProjectModalVisualPreview(e.target.value, document.getElementById('proj-edit-icon').value);
-    };
-    document.getElementById('proj-edit-icon').oninput = (e) => {
-        updateProjectModalVisualPreview(document.getElementById('proj-edit-img-url').value, e.target.value);
-    };
+  updateProjPreview(proj.image);
 
-    // Image File Upload
-    const fileInput = document.getElementById('proj-edit-img-file');
-    fileInput.onchange = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            handleImageFileUpload(file, 800, 500, (dataUrl) => {
-                setVal('proj-edit-img-url', dataUrl);
-                updateProjectModalVisualPreview(dataUrl, '');
-                showToast('Image uploaded and previewed.', 'success');
-            });
-        }
-    };
-
-    // Save project button handler
-    saveBtn.onclick = () => {
-        const title = getVal('proj-edit-title').trim();
-        const desc = getVal('proj-edit-desc').trim();
-
-        if (!title || !desc) {
-            showToast('Please provide both Project Title and Description', 'error');
-            return;
-        }
-
-        const projectPayload = {
-            id: getVal('proj-edit-id'),
-            title: title,
-            category: getVal('proj-edit-category'),
-            year: getVal('proj-edit-year').trim(),
-            type: getVal('proj-edit-type').trim(),
-            image: getVal('proj-edit-img-url').trim(),
-            icon: getVal('proj-edit-icon').trim() || 'fa-solid fa-code',
-            description: desc,
-            tags: editingProjectTags,
-            githubUrl: getVal('proj-edit-github').trim(),
-            liveUrl: getVal('proj-edit-live').trim()
-        };
-
-        if (index >= 0) {
-            currentData.projects[index] = projectPayload;
-            showToast(`Project "${title}" updated successfully!`, 'success');
-        } else {
-            currentData.projects.unshift(projectPayload);
-            showToast(`New project "${title}" added to portfolio!`, 'success');
-        }
-
-        closeModal('modal-project');
-        renderProjectsManager();
-        updateOverviewStats();
-    };
-
-    openModal('modal-project');
+  modal.classList.add("is-open");
+  modal.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
 }
 
-function updateProjectModalVisualPreview(imageUrl, iconClass) {
-    const previewBox = document.getElementById('proj-img-preview-box');
-    if (!previewBox) return;
-
-    if (imageUrl) {
-        previewBox.innerHTML = `<img src="${escapeHtml(imageUrl)}" alt="Preview" style="width: 100%; height: 100%; object-fit: cover;">`;
-    } else {
-        previewBox.innerHTML = `<i class="${escapeHtml(iconClass || 'fa-solid fa-code')}" id="proj-icon-preview"></i>`;
-    }
+function closeProjectModal() {
+  const modal = document.getElementById("modal-project");
+  modal.classList.remove("is-open");
+  modal.setAttribute("aria-hidden", "true");
+  document.body.style.overflow = "";
 }
 
-// Profile Image Upload
-document.getElementById('about-img-file')?.addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    if (file) {
-        handleImageFileUpload(file, 400, 400, (dataUrl) => {
-            setVal('about-img-url', dataUrl);
-            updateImagePreview('about-img-preview', dataUrl);
-            currentData.about.profileImage = dataUrl;
-            showToast('Profile photo updated & compressed!', 'success');
-        });
-    }
-});
-
-document.getElementById('about-img-url')?.addEventListener('input', (e) => {
-    const url = e.target.value.trim();
-    updateImagePreview('about-img-preview', url || 'assets/image.jpg');
-    currentData.about.profileImage = url;
-});
-
-// Helper: Compress and encode image file to DataURL
-function handleImageFileUpload(file, maxWidth, maxHeight, callback) {
-    const reader = new FileReader();
-    reader.onload = (readerEvent) => {
-        const image = new Image();
-        image.onload = () => {
-            let width = image.width;
-            let height = image.height;
-
-            if (width > height) {
-                if (width > maxWidth) {
-                    height = Math.round((height *= maxWidth / width));
-                    width = maxWidth;
-                }
-            } else {
-                if (height > maxHeight) {
-                    width = Math.round((width *= maxHeight / height));
-                    height = maxHeight;
-                }
-            }
-
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(image, 0, 0, width, height);
-
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-            callback(dataUrl);
-        };
-        image.src = readerEvent.target.result;
-    };
-    reader.readAsDataURL(file);
+function updateProjPreview(url) {
+  const box = document.getElementById("proj-img-preview-box");
+  if (!box) return;
+  if (url) {
+    box.innerHTML = `<img src="${escapeHtml(url)}" alt="Banner preview">`;
+  } else {
+    box.textContent = "No image";
+  }
 }
 
-function updateImagePreview(imgId, src) {
-    const el = document.getElementById(imgId);
-    if (el) el.src = src;
+function renderDiagramNodesEditor() {
+  const wrap = document.getElementById("proj-diagram-nodes-list");
+  if (!wrap) return;
+  if (!editingDiagramNodes.length) {
+    wrap.innerHTML = `<p style="font-size:0.86rem;color:var(--text-muted);">No architecture nodes yet. Click "+ Add Node" to build the diagram.</p>`;
+    return;
+  }
+  wrap.innerHTML = editingDiagramNodes
+    .map(
+      (n, idx) => `
+      <div class="diagram-node-row">
+        <input type="text" class="form-control dn-label" data-idx="${idx}" placeholder="Node Label" value="${escapeHtml(n.label || "")}">
+        <input type="text" class="form-control dn-sub" data-idx="${idx}" placeholder="Subtitle" value="${escapeHtml(n.sub || "")}">
+        <select class="form-control dn-kind" data-idx="${idx}">
+          ${["source", "core", "service", "data", "client"]
+            .map((k) => `<option value="${k}"${n.kind === k ? " selected" : ""}>${k}</option>`)
+            .join("")}
+        </select>
+        <button type="button" class="btn btn-danger btn-sm dn-del" data-idx="${idx}" aria-label="Remove node">&times;</button>
+      </div>`
+    )
+    .join("");
+  wrap.querySelectorAll(".dn-label").forEach((el) =>
+    el.addEventListener("input", () => (editingDiagramNodes[Number(el.dataset.idx)].label = el.value))
+  );
+  wrap.querySelectorAll(".dn-sub").forEach((el) =>
+    el.addEventListener("input", () => (editingDiagramNodes[Number(el.dataset.idx)].sub = el.value))
+  );
+  wrap.querySelectorAll(".dn-kind").forEach((el) =>
+    el.addEventListener("change", () => (editingDiagramNodes[Number(el.dataset.idx)].kind = el.value))
+  );
+  wrap.querySelectorAll(".dn-del").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      editingDiagramNodes.splice(Number(btn.dataset.idx), 1);
+      renderDiagramNodesEditor();
+    })
+  );
+}
+
+function saveProjectFromModal() {
+  const title = getVal("proj-title").trim();
+  const summary = getVal("proj-summary").trim();
+  if (!title || !summary) {
+    showToast("Project Title and Card Summary are required.", "error");
+    return;
+  }
+
+  const slug =
+    getVal("proj-slug")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-|-$/g, "") || `project-${Date.now()}`;
+
+  const existing = editingProjectIndex >= 0 ? currentData.projects[editingProjectIndex] : null;
+  const payload = {
+    slug,
+    number: existing ? existing.number : String(currentData.projects.length + 1).padStart(2, "0"),
+    title,
+    shortTitle: getVal("proj-short-title").trim() || title,
+    category: getVal("proj-category"),
+    categoryLabel: getVal("proj-category-label").trim(),
+    year: getVal("proj-year").trim(),
+    teamContext: getVal("proj-team").trim(),
+    image: getVal("proj-img-url").trim(),
+    imageAlt: getVal("proj-img-alt").trim() || title,
+    summary,
+    tags: [...editingProjectTags],
+    githubRepo: getVal("proj-gh-repo").trim(),
+    githubUrl: getVal("proj-gh-url").trim(),
+    liveUrl: getVal("proj-live-url").trim(),
+    caseStudyUrl: (existing && existing.caseStudyUrl) || `/projects/${slug}/`,
+    overview: getVal("proj-overview").trim(),
+    problem: getVal("proj-problem").trim(),
+    objectives: getVal("proj-objectives")
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    implementation: getVal("proj-implementation")
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    contributionNote: getVal("proj-contribution").trim(),
+    diagram: {
+      id: slug,
+      title: getVal("proj-diag-title").trim() || `${title} Architecture`,
+      description: `${title} system architecture diagram.`,
+      note: getVal("proj-diag-note").trim(),
+      nodes: editingDiagramNodes.filter((n) => n.label && n.label.trim())
+    }
+  };
+
+  if (editingProjectIndex >= 0) {
+    currentData.projects[editingProjectIndex] = payload;
+    showToast(`Updated "${title}". Click Save Changes to persist.`, "success");
+  } else {
+    currentData.projects.push(payload);
+    currentData.projects.forEach((p, i) => (p.number = String(i + 1).padStart(2, "0")));
+    showToast(`Added "${title}". Click Save Changes to persist.`, "success");
+  }
+
+  closeProjectModal();
+  renderProjectsList();
+  updateOverview();
 }
 
 // =============================================================================
-// 6. Global Save, Export, Import, & GitHub Sync
+// 5. Image Compression Utility
 // =============================================================================
-function initGlobalActionButtons() {
-    // Save All Changes Button
-    document.getElementById('btn-save-all')?.addEventListener('click', () => {
-        saveCurrentFormValuesToState();
-        localStorage.setItem('portfolio_custom_data', JSON.stringify(currentData));
-        showToast('All portfolio changes saved locally! Live site is updated.', 'success');
-    });
-
-    // Export JSON
-    document.getElementById('btn-export-json')?.addEventListener('click', () => {
-        saveCurrentFormValuesToState();
-        const jsonStr = JSON.stringify(currentData, null, 2);
-        downloadFile(jsonStr, 'portfolio-data.json', 'application/json');
-        showToast('Exported portfolio-data.json successfully.', 'success');
-    });
-
-    // Import JSON
-    document.getElementById('input-import-json')?.addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = (event) => {
-            try {
-                const parsed = JSON.parse(event.target.result);
-                if (parsed.hero && parsed.about) {
-                    currentData = parsed;
-                    localStorage.setItem('portfolio_custom_data', JSON.stringify(currentData));
-                    populateAllSections();
-                    updateOverviewStats();
-                    showToast('Portfolio configuration imported successfully!', 'success');
-                } else {
-                    showToast('Invalid portfolio configuration format.', 'error');
-                }
-            } catch (err) {
-                showToast('Failed to parse JSON file.', 'error');
-            }
-        };
-        reader.readAsText(file);
-    });
-
-    // Download data.js
-    document.getElementById('btn-download-datajs')?.addEventListener('click', () => {
-        saveCurrentFormValuesToState();
-        const fileContent = generateDataJsCode(currentData);
-        downloadFile(fileContent, 'data.js', 'text/javascript');
-        showToast('Downloaded updated data.js', 'success');
-    });
-
-    // Reset Defaults
-    document.getElementById('btn-reset-defaults')?.addEventListener('click', () => {
-        if (confirm('Are you sure you want to reset all portfolio details to original defaults?')) {
-            localStorage.removeItem('portfolio_custom_data');
-            currentData = JSON.parse(JSON.stringify(window.defaultPortfolioData || {}));
-            populateAllSections();
-            updateOverviewStats();
-            showToast('Reset portfolio to defaults.', 'info');
-        }
-    });
-
-    // GitHub 1-Click Sync
-    document.getElementById('btn-github-sync')?.addEventListener('click', () => {
-        syncToGitHub();
-    });
-
-    // Test Email Dispatch
-    document.getElementById('btn-test-email')?.addEventListener('click', async () => {
-        const provider = getVal('contact-email-provider');
-        const accessKey = getVal('contact-access-key').trim();
-        const recipient = getVal('contact-recipient-email').trim() || getVal('contact-email-input').trim() || 'lakshanj.24@cse.mrt.ac.lk';
-        const statusEl = document.getElementById('test-email-status');
-
-        if (!accessKey && provider !== 'mailto') {
-            showToast('Please enter an Access Key / Form ID to test email delivery', 'error');
-            if (statusEl) statusEl.textContent = 'Missing Access Key';
-            return;
-        }
-
-        if (statusEl) statusEl.textContent = 'Sending test dispatch...';
-        showToast('Sending test message...', 'info');
-
-        try {
-            if (provider === 'web3forms') {
-                const res = await fetch('https://api.web3forms.com/submit', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    body: JSON.stringify({
-                        access_key: accessKey,
-                        name: 'Portfolio Studio Test',
-                        email: recipient,
-                        subject: 'Portfolio Studio - Email Delivery Test',
-                        message: 'Congratulations! Your portfolio contact form is successfully connected to your inbox.',
-                        from_name: 'Studio Test Dispatch'
-                    })
-                });
-                const data = await res.json();
-                if (res.ok && data.success) {
-                    showToast('Test email sent successfully! Check your inbox.', 'success');
-                    if (statusEl) statusEl.textContent = 'Delivered to inbox!';
-                } else {
-                    showToast(`Failed: ${data.message || 'Check access key'}`, 'error');
-                    if (statusEl) statusEl.textContent = data.message || 'Failed';
-                }
-            } else if (provider === 'formspree') {
-                const endpoint = accessKey.startsWith('http') ? accessKey : `https://formspree.io/f/${accessKey}`;
-                const res = await fetch(endpoint, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    body: JSON.stringify({
-                        name: 'Portfolio Studio Test',
-                        email: recipient,
-                        subject: 'Portfolio Studio - Email Delivery Test',
-                        message: 'Congratulations! Your portfolio contact form is successfully connected to your inbox.'
-                    })
-                });
-                if (res.ok) {
-                    showToast('Test email sent successfully via Formspree! Check your inbox.', 'success');
-                    if (statusEl) statusEl.textContent = 'Delivered to inbox!';
-                } else {
-                    showToast('Formspree dispatch failed. Verify Form ID.', 'error');
-                    if (statusEl) statusEl.textContent = 'Dispatch failed';
-                }
-            } else {
-                showToast('Provider set to mailto (default mail app).', 'info');
-                if (statusEl) statusEl.textContent = 'Mailto fallback active';
-            }
-        } catch (err) {
-            console.error('Test email error:', err);
-            showToast('Network error while testing email.', 'error');
-            if (statusEl) statusEl.textContent = 'Network error';
-        }
-    });
-}
-
-function saveCurrentFormValuesToState() {
-    if (!currentData) return;
-
-    // Hero
-    currentData.hero = currentData.hero || {};
-    currentData.hero.terminalTag = getVal('hero-terminal');
-    currentData.hero.name = getVal('hero-name-input');
-    currentData.hero.description = getVal('hero-desc-input');
-    currentData.hero.cvUrl = getVal('hero-cv-url');
-    currentData.hero.cvFilename = getVal('hero-cv-name');
-
-    // About
-    currentData.about = currentData.about || {};
-    currentData.about.profileImage = getVal('about-img-url');
-    currentData.about.leadParagraph = getVal('about-lead-input');
-    const paras = getVal('about-paragraphs-input').split('\n\n').map(p => p.trim()).filter(Boolean);
-    currentData.about.paragraphs = paras;
-
-    // Contact
-    currentData.contact = currentData.contact || {};
-    currentData.contact.subtitle = getVal('contact-subtitle-input');
-    currentData.contact.description = getVal('contact-desc-input');
-    currentData.contact.email = getVal('contact-email-input');
-    currentData.contact.phone = getVal('contact-phone-input');
-    currentData.contact.location = getVal('contact-loc-input');
-
-    currentData.contact.socials = currentData.contact.socials || {};
-    currentData.contact.socials.github = getVal('contact-github-input');
-    currentData.contact.socials.linkedin = getVal('contact-linkedin-input');
-
-    currentData.contact.emailService = {
-        provider: getVal('contact-email-provider') || 'web3forms',
-        accessKey: getVal('contact-access-key').trim(),
-        recipientEmail: getVal('contact-recipient-email').trim() || getVal('contact-email-input').trim()
+function compressImage(file, maxW, maxH, cb) {
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > maxW) {
+        height = Math.round((height * maxW) / width);
+        width = maxW;
+      }
+      if (height > maxH) {
+        width = Math.round((width * maxH) / height);
+        height = maxH;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+      cb(canvas.toDataURL("image/jpeg", 0.85));
     };
-
-    // Meta
-    currentData.meta = currentData.meta || {};
-    currentData.meta.lastUpdated = new Date().toISOString().split('T')[0];
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
 }
 
-// Generate code for data.js
-function generateDataJsCode(data) {
-    return `/**
- * Portfolio Data Source of Truth
- * Generated via Portfolio Studio CMS on ${new Date().toISOString()}
+// =============================================================================
+// 6. Save, Export, Import, Code Generation & GitHub Sync
+// =============================================================================
+function collectFormFieldsIntoState() {
+  currentData.profile = currentData.profile || {};
+  currentData.profile.name = getVal("hero-name").trim();
+  currentData.profile.wordmark = getVal("hero-wordmark").trim() || "LJ.";
+  currentData.profile.headline = getVal("hero-headline").trim();
+  currentData.profile.supportingHeadline = getVal("hero-supporting").trim();
+  currentData.profile.description = getVal("hero-description").trim();
+  currentData.profile.availability = {
+    show: Boolean(document.getElementById("hero-availability-show")?.checked),
+    label: getVal("hero-availability-label").trim()
+  };
+  currentData.profile.institution = getVal("hero-institution").trim();
+  currentData.profile.country = getVal("hero-country").trim();
+  currentData.profile.cvUrl = getVal("hero-cv-url").trim();
+  currentData.profile.cvFilename = getVal("hero-cv-filename").trim();
+  currentData.profile.portrait = getVal("hero-portrait-url").trim();
+  currentData.profile.socials = {
+    github: getVal("contact-github").trim(),
+    linkedin: getVal("contact-linkedin").trim()
+  };
+
+  currentData.about = currentData.about || {};
+  currentData.about.lead = getVal("about-lead").trim();
+
+  currentData.contact = currentData.contact || {};
+  currentData.contact.heading = getVal("contact-heading").trim();
+  currentData.contact.subheading = getVal("contact-subheading").trim();
+  currentData.contact.description = getVal("contact-description").trim();
+  currentData.contact.email = getVal("contact-email").trim();
+  currentData.contact.phone = getVal("contact-phone").trim();
+  currentData.contact.location = getVal("contact-location").trim();
+  currentData.contact.emailService = {
+    provider: getVal("contact-provider") || "web3forms",
+    recipientEmail: getVal("contact-recipient").trim() || getVal("contact-email").trim(),
+    accessKey: getVal("contact-access-key").trim()
+  };
+}
+
+function generatePortfolioModuleCode(data) {
+  return `/**
+ * Centralized Portfolio Data Module
+ * Generated via Portfolio Studio CMS v2.0 on ${new Date().toISOString()}
  */
 
-const defaultPortfolioData = ${JSON.stringify(data, null, 4)};
+export const portfolioData = ${JSON.stringify(data, null, 2)};
 
-// Global helper to retrieve active portfolio data
-function getPortfolioData() {
-    try {
-        const local = localStorage.getItem('portfolio_custom_data');
-        if (local) {
-            const parsed = JSON.parse(local);
-            return {
-                ...defaultPortfolioData,
-                ...parsed,
-                hero: { ...defaultPortfolioData.hero, ...(parsed.hero || {}) },
-                about: { ...defaultPortfolioData.about, ...(parsed.about || {}) },
-                contact: { ...defaultPortfolioData.contact, ...(parsed.contact || {}) },
-                meta: { ...defaultPortfolioData.meta, ...(parsed.meta || {}) }
-            };
-        }
-    } catch (e) {
-        console.warn('Failed to load portfolio data from localStorage:', e);
+export const PORTFOLIO_STORAGE_KEY = "${PORTFOLIO_STORAGE_KEY}";
+
+export function getProjectBySlug(slug) {
+  return portfolioData.projects.find((p) => p.slug === slug) || null;
+}
+
+export function getActivePortfolioData() {
+  try {
+    const raw = localStorage.getItem(PORTFOLIO_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        return {
+          ...portfolioData,
+          ...parsed,
+          profile: {
+            ...portfolioData.profile,
+            ...(parsed.profile || {}),
+            availability: {
+              ...portfolioData.profile.availability,
+              ...((parsed.profile && parsed.profile.availability) || {})
+            },
+            socials: {
+              ...portfolioData.profile.socials,
+              ...((parsed.profile && parsed.profile.socials) || {})
+            }
+          },
+          about: {
+            ...portfolioData.about,
+            ...(parsed.about || {})
+          },
+          contact: {
+            ...portfolioData.contact,
+            ...(parsed.contact || {}),
+            emailService: {
+              ...portfolioData.contact.emailService,
+              ...((parsed.contact && parsed.contact.emailService) || {})
+            }
+          },
+          skills: Array.isArray(parsed.skills) ? parsed.skills : portfolioData.skills,
+          experience: Array.isArray(parsed.experience) ? parsed.experience : portfolioData.experience,
+          education: Array.isArray(parsed.education) ? parsed.education : portfolioData.education,
+          projectCategories: Array.isArray(parsed.projectCategories)
+            ? parsed.projectCategories
+            : portfolioData.projectCategories,
+          projects: Array.isArray(parsed.projects) ? parsed.projects : portfolioData.projects
+        };
+      }
     }
-    return defaultPortfolioData;
+  } catch {
+    // Fallback silently to bundled defaults
+  }
+  return portfolioData;
+}
+
+export function getActiveProjectBySlug(slug) {
+  const data = getActivePortfolioData();
+  return data.projects.find((p) => p.slug === slug) || null;
 }
 `;
 }
 
-// Sync directly to GitHub Repository via REST API
 async function syncToGitHub() {
-    const token = getVal('gh-token').trim();
-    const repo = getVal('gh-repo').trim();
-    const branch = getVal('gh-branch').trim() || 'main';
-    const commitMsg = getVal('gh-commit-msg').trim() || 'Update portfolio content via Portfolio Studio CMS';
-    const statusEl = document.getElementById('gh-sync-status');
-    const syncBtn = document.getElementById('btn-github-sync');
+  const token = getVal("gh-token").trim();
+  const repo = getVal("gh-repo").trim();
+  const branch = getVal("gh-branch").trim() || "main";
+  const msg = getVal("gh-commit-msg").trim() || "Update portfolio content via Portfolio Studio CMS";
+  const statusEl = document.getElementById("gh-sync-status");
+  const btn = document.getElementById("btn-github-sync");
 
-    if (!token) {
-        showToast('Please enter a GitHub Personal Access Token', 'error');
-        return;
+  if (!token) return showToast("Please enter a GitHub Personal Access Token.", "error");
+  if (!repo || !repo.includes("/")) return showToast("Repository must be in owner/repo format.", "error");
+
+  localStorage.setItem("studio_gh_config", JSON.stringify({ token, repo, branch, msg }));
+  collectFormFieldsIntoState();
+  localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(currentData));
+  updateOverview();
+
+  const targetFile = "src/data/portfolio.js";
+  btn.disabled = true;
+  btn.textContent = "Syncing...";
+  if (statusEl) {
+    statusEl.className = "inline-status";
+    statusEl.textContent = `Fetching current SHA for ${targetFile}...`;
+  }
+
+  try {
+    const code = generatePortfolioModuleCode(currentData);
+    const bytes = new TextEncoder().encode(code);
+    let binary = "";
+    bytes.forEach((b) => (binary += String.fromCharCode(b)));
+    const encoded = btoa(binary);
+
+    const getRes = await fetch(
+      `https://api.github.com/repos/${repo}/contents/${targetFile}?ref=${encodeURIComponent(branch)}`,
+      { headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" } }
+    );
+    let sha = null;
+    if (getRes.ok) {
+      const json = await getRes.json();
+      sha = json.sha;
     }
-    if (!repo || !repo.includes('/')) {
-        showToast('Please enter repository in owner/repo format', 'error');
-        return;
+
+    const body = { message: msg, content: encoded, branch };
+    if (sha) body.sha = sha;
+
+    const putRes = await fetch(`https://api.github.com/repos/${repo}/contents/${targetFile}`, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(body)
+    });
+
+    if (!putRes.ok) {
+      const err = await putRes.json().catch(() => ({}));
+      throw new Error(err.message || `HTTP ${putRes.status}`);
     }
 
-    // Save config for next time
-    localStorage.setItem('studio_gh_config', JSON.stringify({ token, repo, branch, msg: commitMsg }));
+    showToast("Committed src/data/portfolio.js to GitHub!", "success");
+    if (statusEl) {
+      statusEl.className = "inline-status ok";
+      statusEl.textContent = "Commit successful — GitHub Pages will rebuild shortly.";
+    }
+  } catch (err) {
+    showToast(`GitHub sync failed: ${err.message}`, "error");
+    if (statusEl) {
+      statusEl.className = "inline-status err";
+      statusEl.textContent = `Sync failed: ${err.message}`;
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Commit & Sync src/data/portfolio.js";
+  }
+}
 
-    saveCurrentFormValuesToState();
-    localStorage.setItem('portfolio_custom_data', JSON.stringify(currentData));
+function initActions() {
+  // Portrait upload & live preview
+  document.getElementById("hero-portrait-url")?.addEventListener("input", (e) => {
+    const img = document.getElementById("hero-portrait-preview");
+    if (img) img.src = e.target.value.trim() || "/assets/image.jpg";
+  });
+  document.getElementById("hero-portrait-file")?.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    compressImage(file, 780, 975, (dataUrl) => {
+      setVal("hero-portrait-url", dataUrl);
+      const img = document.getElementById("hero-portrait-preview");
+      if (img) img.src = dataUrl;
+      showToast("Portrait updated. Click Save Changes to persist.", "success");
+    });
+  });
 
-    syncBtn.disabled = true;
-    syncBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing with GitHub...';
-    if (statusEl) statusEl.textContent = 'Connecting to GitHub API...';
+  // Dynamic Add Buttons
+  document.getElementById("btn-add-highlight")?.addEventListener("click", () => {
+    currentData.about.highlights.push({ value: "0", label: "New Stat" });
+    renderAboutHighlights();
+  });
+  document.getElementById("btn-add-education")?.addEventListener("click", () => {
+    currentData.education.push({
+      id: `edu-${Date.now()}`,
+      degree: "New Qualification",
+      institution: "Institution Name",
+      period: "2026",
+      badge: "",
+      notes: ""
+    });
+    renderEducation();
+    updateOverview();
+  });
+  document.getElementById("btn-add-experience")?.addEventListener("click", () => {
+    currentData.experience.push({
+      id: `exp-${Date.now()}`,
+      title: "New Role",
+      roleDetail: "",
+      company: "Company Name",
+      companyUrl: "",
+      period: "2026",
+      details: ["Key responsibility or achievement."]
+    });
+    renderExperience();
+    updateOverview();
+  });
+  document.getElementById("btn-add-skill-cat")?.addEventListener("click", () => {
+    currentData.skills.push({
+      id: `skill-${Date.now()}`,
+      category: "New Category",
+      items: []
+    });
+    renderSkills();
+    updateOverview();
+  });
+  document.getElementById("btn-add-project")?.addEventListener("click", () => openProjectModal(-1));
 
+  // Project Modal Events
+  document.getElementById("btn-close-project-modal")?.addEventListener("click", closeProjectModal);
+  document.getElementById("btn-cancel-project-modal")?.addEventListener("click", closeProjectModal);
+  document.getElementById("btn-save-project")?.addEventListener("click", saveProjectFromModal);
+  document.getElementById("btn-add-diagram-node")?.addEventListener("click", () => {
+    editingDiagramNodes.push({ label: "New Layer", sub: "Component detail", kind: "service" });
+    renderDiagramNodesEditor();
+  });
+  document.getElementById("proj-img-url")?.addEventListener("input", (e) => updateProjPreview(e.target.value.trim()));
+  document.getElementById("proj-img-file")?.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    compressImage(file, 960, 480, (dataUrl) => {
+      setVal("proj-img-url", dataUrl);
+      updateProjPreview(dataUrl);
+      showToast("Banner image loaded and compressed.", "success");
+    });
+  });
+
+  // Close project modal on Escape or backdrop click
+  document.getElementById("modal-project")?.addEventListener("click", (e) => {
+    if (e.target.id === "modal-project") closeProjectModal();
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && document.getElementById("modal-project")?.classList.contains("is-open")) {
+      closeProjectModal();
+    }
+  });
+
+  // Save All
+  document.getElementById("btn-save-all")?.addEventListener("click", () => {
+    collectFormFieldsIntoState();
     try {
-        const fileContent = generateDataJsCode(currentData);
-        const encodedContent = btoa(unescape(encodeURIComponent(fileContent)));
-
-        // 1. Get current SHA of data.js
-        const getUrl = `https://api.github.com/repos/${repo}/contents/data.js?ref=${branch}`;
-        const getRes = await fetch(getUrl, {
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Accept': 'application/vnd.github+json'
-            }
-        });
-
-        let sha = null;
-        if (getRes.ok) {
-            const getData = await getRes.json();
-            sha = getData.sha;
-        }
-
-        // 2. Commit update to data.js
-        const putUrl = `https://api.github.com/repos/${repo}/contents/data.js`;
-        const bodyPayload = {
-            message: commitMsg,
-            content: encodedContent,
-            branch: branch
-        };
-        if (sha) bodyPayload.sha = sha;
-
-        const putRes = await fetch(putUrl, {
-            method: 'PUT',
-            headers: {
-                'Authorization': `Bearer ${token}`,
-                'Accept': 'application/vnd.github+json',
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(bodyPayload)
-        });
-
-        if (putRes.ok) {
-            showToast('Deployed to GitHub successfully! Changes are live on GitHub Pages.', 'success');
-            if (statusEl) statusEl.innerHTML = '<span style="color: var(--accent-emerald);">Commit Successful!</span>';
-        } else {
-            const errData = await putRes.json();
-            throw new Error(errData.message || 'GitHub API error');
-        }
+      localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(currentData));
+      updateOverview();
+      showToast("Changes saved locally! Reload the portfolio to preview.", "success");
     } catch (err) {
-        showToast(`GitHub Sync Error: ${err.message}`, 'error');
-        if (statusEl) statusEl.innerHTML = `<span style="color: var(--accent-rose);">Sync Failed: ${escapeHtml(err.message)}</span>`;
-    } finally {
-        syncBtn.disabled = false;
-        syncBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Commit &amp; Deploy to GitHub';
+      showToast(`Failed to save (storage quota?): ${err.message}`, "error");
     }
+  });
+
+  // Export JSON
+  document.getElementById("btn-export-json")?.addEventListener("click", () => {
+    collectFormFieldsIntoState();
+    downloadFile(JSON.stringify(currentData, null, 2), "portfolio-data.json", "application/json");
+    showToast("Exported portfolio-data.json.", "success");
+  });
+
+  // Import JSON
+  document.getElementById("input-import-json")?.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(ev.target.result);
+        if (!parsed.profile || !Array.isArray(parsed.projects)) {
+          showToast("Invalid v2 portfolio JSON format.", "error");
+          return;
+        }
+        currentData = parsed;
+        localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify(currentData));
+        populateAll();
+        updateOverview();
+        showToast("Imported portfolio JSON successfully!", "success");
+      } catch {
+        showToast("Failed to parse JSON file.", "error");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  });
+
+  // Download portfolio.js
+  document.getElementById("btn-download-portfoliojs")?.addEventListener("click", () => {
+    collectFormFieldsIntoState();
+    downloadFile(generatePortfolioModuleCode(currentData), "portfolio.js", "text/javascript");
+    showToast("Downloaded portfolio.js (place in src/data/portfolio.js).", "success");
+  });
+
+  // Reset Defaults
+  document.getElementById("btn-reset-defaults")?.addEventListener("click", () => {
+    if (confirm("Clear all local edits and revert to the bundled default portfolio data?")) {
+      localStorage.removeItem(PORTFOLIO_STORAGE_KEY);
+      currentData = cloneDeep(portfolioData);
+      populateAll();
+      updateOverview();
+      showToast("Reset to bundled defaults.", "info");
+    }
+  });
+
+  // GitHub Sync
+  document.getElementById("btn-github-sync")?.addEventListener("click", syncToGitHub);
+
+  // Test Email Dispatch
+  document.getElementById("btn-test-email")?.addEventListener("click", async () => {
+    const provider = getVal("contact-provider");
+    const key = getVal("contact-access-key").trim();
+    const recipient = getVal("contact-recipient").trim() || getVal("contact-email").trim();
+    const status = document.getElementById("test-email-status");
+    if (provider === "mailto") {
+      if (status) {
+        status.className = "inline-status";
+        status.textContent = "Mailto fallback active (no API test needed).";
+      }
+      return;
+    }
+    if (!key) {
+      showToast("Enter an Access Key / Form ID first.", "error");
+      return;
+    }
+    if (status) {
+      status.className = "inline-status";
+      status.textContent = "Sending test message...";
+    }
+    try {
+      let res;
+      let ok = false;
+      if (provider === "formspree") {
+        const endpoint = key.startsWith("http") ? key : `https://formspree.io/f/${key}`;
+        res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            name: "Portfolio Studio Test",
+            email: recipient,
+            subject: "Portfolio Studio v2 Email Test",
+            message: "Test message from your Portfolio Studio Admin Portal."
+          })
+        });
+        ok = res.ok;
+      } else {
+        res = await fetch("https://api.web3forms.com/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            access_key: key,
+            name: "Portfolio Studio Test",
+            email: recipient,
+            subject: "Portfolio Studio v2 Email Test",
+            message: "Test message from your Portfolio Studio Admin Portal.",
+            from_name: "Portfolio Studio v2"
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        ok = res.ok && Boolean(data.success);
+      }
+      if (ok) {
+        showToast("Test email delivered! Check your inbox.", "success");
+        if (status) {
+          status.className = "inline-status ok";
+          status.textContent = "Delivered!";
+        }
+      } else {
+        showToast("Test dispatch failed. Check your key.", "error");
+        if (status) {
+          status.className = "inline-status err";
+          status.textContent = "Failed";
+        }
+      }
+    } catch {
+      showToast("Network error during email test.", "error");
+      if (status) {
+        status.className = "inline-status err";
+        status.textContent = "Network error";
+      }
+    }
+  });
 }
 
 // =============================================================================
-// 7. Utilities & Helpers
+// 7. Helpers
 // =============================================================================
 function getVal(id) {
-    const el = document.getElementById(id);
-    return el ? el.value : '';
+  const el = document.getElementById(id);
+  return el ? el.value : "";
+}
+function setVal(id, v) {
+  const el = document.getElementById(id);
+  if (el) el.value = v;
+}
+function setText(id, v) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = String(v);
+}
+function downloadFile(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+function showToast(msg, type = "info") {
+  const container = document.getElementById("toast-container");
+  if (!container) return;
+  const t = document.createElement("div");
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  container.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
 }
 
-function setVal(id, val) {
-    const el = document.getElementById(id);
-    if (el) el.value = val;
-}
-
-function setText(id, text) {
-    const el = document.getElementById(id);
-    if (el) el.textContent = text;
-}
-
-function openModal(modalId) {
-    const modal = document.getElementById(modalId);
-    if (modal) modal.classList.add('active');
-}
-
-function closeModal(modalId) {
-    const modal = document.getElementById(modalId);
-    if (modal) modal.classList.remove('active');
-}
-
-function showToast(message, type = 'info') {
-    const container = document.getElementById('toast-container');
-    if (!container) return;
-
-    const toast = document.createElement('div');
-    toast.className = `toast ${type}`;
-
-    let icon = 'fa-info-circle';
-    if (type === 'success') icon = 'fa-circle-check';
-    if (type === 'error') icon = 'fa-triangle-exclamation';
-
-    toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${escapeHtml(message)}</span>`;
-    container.appendChild(toast);
-
-    setTimeout(() => {
-        toast.style.animation = 'slideInToast 0.3s ease reverse forwards';
-        setTimeout(() => toast.remove(), 300);
-    }, 3500);
-}
-
-function downloadFile(content, filename, contentType) {
-    const blob = new Blob([content], { type: contentType });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-}
-
-function escapeHtml(str) {
-    if (!str) return '';
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-}
+// Boot
+document.addEventListener("DOMContentLoaded", () => {
+  initThemeToggle();
+  initAuth();
+  initTabs();
+  loadData();
+  initActions();
+});
