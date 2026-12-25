@@ -1,567 +1,800 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lakshan Jayawardana</title>
-    <meta name="description"
-        content="Portfolio of Lakshan Jayawardana, a Computer Science & Engineering undergraduate at the University of Moratuwa specializing in IoT architectures, VHDL & FPGA design, and Full-Stack Web Development.">
-    <!-- Google Fonts: Outfit (headings) & Inter (body) & JetBrains Mono (code elements) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap"
-        rel="stylesheet">
-    <!-- FontAwesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Main Stylesheet -->
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lakshan Jayawardana — Computer Science &amp; Engineering Portfolio</title>
+  <meta name="description"
+    content="Portfolio of Lakshan Jayawardana, a Computer Science &amp; Engineering undergraduate at the University of Moratuwa focused on software engineering, artificial intelligence, and systems development.">
+  <link rel="canonical" href="https://lakshansj.github.io/">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Lakshan Jayawardana — Computer Science &amp; Engineering Portfolio">
+  <meta property="og:description"
+    content="Building software systems, exploring artificial intelligence and developing practical engineering solutions.">
+  <meta property="og:url" content="https://lakshansj.github.io/">
+  <meta property="og:image" content="https://lakshansj.github.io/assets/image.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Lakshan Jayawardana — Engineering Portfolio">
+  <meta name="twitter:description"
+    content="Computer Science &amp; Engineering undergraduate at the University of Moratuwa.">
+  <meta name="twitter:image" content="https://lakshansj.github.io/assets/image.jpg">
+
+  <!-- No-flash theme initializer -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("portfolio-theme");
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var theme = saved === "dark" || saved === "light" ? saved : (prefersDark ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    })();
+  </script>
+
+  <!-- Google Fonts: Cormorant Garamond, Source Sans 3, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,500&family=JetBrains+Mono:wght@400;500;600&family=Source+Sans+3:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet">
+
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="/src/styles/tokens.css">
+  <link rel="stylesheet" href="/src/styles/base.css">
+  <link rel="stylesheet" href="/src/styles/components.css">
+  <link rel="stylesheet" href="/src/styles/pages.css">
+
+  <!-- Structured Data (JSON-LD) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": "Lakshan Jayawardana",
+    "url": "https://lakshansj.github.io/",
+    "image": "https://lakshansj.github.io/assets/image.jpg",
+    "jobTitle": "Computer Science & Engineering Undergraduate",
+    "affiliation": {
+      "@type": "CollegeOrUniversity",
+      "name": "University of Moratuwa"
+    },
+    "address": {
+      "@type": "PostalAddress",
+      "addressLocality": "Matale",
+      "addressCountry": "LK"
+    },
+    "email": "mailto:lakshanj.24@cse.mrt.ac.lk",
+    "sameAs": [
+      "https://github.com/LakshanSj",
+      "https://www.linkedin.com/in/lakshan-jayawardana/"
+    ]
+  }
+  </script>
 </head>
 
-<body class="dark-theme">
-    <!-- Particle Background Canvas -->
-    <canvas id="canvas-bg"></canvas>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
 
-    <!-- Header Navigation -->
-    <header class="header">
-        <div class="header-container">
-            <a href="#home" class="logo">
-                <span class="code-bracket">&lt;</span>
-                <span class="logo-text">lakshan.dev</span>
-                <span class="code-bracket">/&gt;</span>
-            </a>
+  <!-- Sticky Navigation -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#home" class="wordmark" aria-label="Lakshan Jayawardana Home">
+        LJ<span class="wordmark-dot">.</span>
+      </a>
 
-            <nav class="navbar" id="navbar">
-                <ul class="nav-menu">
-                    <li class="nav-item"><a href="#home" class="nav-link active">Home</a></li>
-                    <li class="nav-item"><a href="#about" class="nav-link">About</a></li>
-                    <li class="nav-item"><a href="#experience" class="nav-link">Experience</a></li>
-                    <li class="nav-item"><a href="#skills" class="nav-link">Skills</a></li>
-                    <li class="nav-item"><a href="#projects" class="nav-link">Projects</a></li>
-                    <li class="nav-item"><a href="#contact" class="nav-link">Contact</a></li>
-                </ul>
-            </nav>
+      <nav class="desktop-nav" aria-label="Primary navigation">
+        <a href="#home" class="nav-link is-active" data-nav-link>Home</a>
+        <a href="#about" class="nav-link" data-nav-link>About</a>
+        <a href="#skills" class="nav-link" data-nav-link>Skills</a>
+        <a href="#experience" class="nav-link" data-nav-link>Experience</a>
+        <a href="#education" class="nav-link" data-nav-link>Education</a>
+        <a href="#projects" class="nav-link" data-nav-link>Projects</a>
+        <a href="#contact" class="nav-link" data-nav-link>Contact</a>
+      </nav>
 
-            <div class="nav-actions">
-                <button id="theme-toggle" class="theme-toggle-btn" aria-label="Toggle light/dark theme">
-                    <i class="fa-solid fa-moon"></i>
-                </button>
-                <button class="mobile-toggle" id="mobile-toggle" aria-label="Toggle menu">
-                    <span class="bar"></span>
-                    <span class="bar"></span>
-                    <span class="bar"></span>
-                </button>
-            </div>
-        </div>
-    </header>
+      <div class="header-actions">
+        <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch to dark theme" aria-pressed="false">
+          <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+        </button>
 
-    <!-- Hero Section -->
+        <button type="button" class="icon-btn menu-toggle" data-menu-open aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-drawer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Navigation Drawer -->
+  <div class="mobile-drawer-backdrop" data-drawer-backdrop></div>
+  <aside id="mobile-drawer" class="mobile-drawer" data-mobile-drawer aria-label="Mobile navigation" aria-hidden="true">
+    <div class="mobile-drawer-header">
+      <a href="#home" class="wordmark">LJ<span class="wordmark-dot">.</span></a>
+      <button type="button" class="icon-btn" data-menu-close aria-label="Close navigation menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <ul class="mobile-nav-list">
+      <li><a href="#home" class="mobile-nav-link" data-nav-link>Home <span aria-hidden="true">&rarr;</span></a></li>
+      <li><a href="#about" class="mobile-nav-link" data-nav-link>About <span aria-hidden="true">&rarr;</span></a></li>
+      <li><a href="#skills" class="mobile-nav-link" data-nav-link>Skills <span aria-hidden="true">&rarr;</span></a></li>
+      <li><a href="#experience" class="mobile-nav-link" data-nav-link>Experience <span aria-hidden="true">&rarr;</span></a></li>
+      <li><a href="#education" class="mobile-nav-link" data-nav-link>Education <span aria-hidden="true">&rarr;</span></a></li>
+      <li><a href="#projects" class="mobile-nav-link" data-nav-link>Projects <span aria-hidden="true">&rarr;</span></a></li>
+      <li><a href="#contact" class="mobile-nav-link" data-nav-link>Contact <span aria-hidden="true">&rarr;</span></a></li>
+    </ul>
+    <div class="mobile-drawer-footer">
+      <a href="/assets/CV_Lakshan_Jayawardana.pdf" class="btn btn-primary" download="CV_Lakshan_Jayawardana.pdf" target="_blank" rel="noopener noreferrer">Download CV</a>
+      <a href="https://github.com/LakshanSj" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">GitHub Profile</a>
+    </div>
+  </aside>
+
+  <main id="main-content">
+    <!-- Section 01 — Split Hero -->
     <section id="home" class="hero-section">
-        <div class="hero-content">
-            <div class="terminal-badge">
-                <span class="terminal-dot red"></span>
-                <span class="terminal-dot yellow"></span>
-                <span class="terminal-dot green"></span>
-                <span class="terminal-text" id="hero-terminal-text">std::cout &lt;&lt; "Hello World!";</span>
-            </div>
-            <h1 class="hero-title" id="hero-name">Lakshan Jayawardana</h1>
-            <h2 class="hero-subtitle">I'm a <span id="typed-text"></span><span class="typed-cursor">|</span></h2>
-            <p class="hero-description" id="hero-description">
-                A motivated Computer Science & Engineering undergraduate at the University of Moratuwa. Eager to apply
-                technical skills in IoT architectures, hardware design (VHDL), and software development to solve
-                real-world engineering challenges.
-            </p>
-            <div class="hero-cta">
-                <a href="#projects" class="btn btn-primary" id="hero-projects-btn">
-                    <i class="fa-solid fa-code-branch"></i> View Projects
-                </a>
-                <a href="assets/CV_Lakshan_Jayawardana.pdf" class="btn btn-secondary" id="hero-cv-btn" target="_blank"
-                    download="CV_Lakshan_Jayawardana.pdf">
-                    <i class="fa-solid fa-file-pdf"></i> Download CV
-                </a>
-            </div>
-        </div>
-        <div class="scroll-indicator">
-            <a href="#about" aria-label="Scroll down">
-                <span class="mouse">
-                    <span class="wheel"></span>
-                </span>
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-meta-row">
+            <span class="hero-name-label">Lakshan Jayawardana</span>
+            <span class="status-pill" data-availability-badge>
+              <span class="status-dot" aria-hidden="true"></span>
+              <span data-availability-label>Open to opportunities</span>
+            </span>
+          </div>
+
+          <h1 class="hero-headline">Computer Science &amp; Engineering Undergraduate.</h1>
+          <p class="hero-supporting">Engineering ideas into practical solutions.</p>
+          <p class="hero-description">
+            Building software systems, exploring artificial intelligence and developing practical engineering solutions.
+          </p>
+
+          <div class="hero-tags">
+            <span class="tag tag-accent">Software Engineering</span>
+            <span class="tag">Artificial Intelligence</span>
+            <span class="tag">Systems Development</span>
+          </div>
+
+          <div class="hero-actions">
+            <a href="#projects" class="btn btn-primary">
+              Explore Projects
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="7" y1="17" x2="17" y2="7"></line>
+                <polyline points="7 7 17 7 17 17"></polyline>
+              </svg>
             </a>
+            <a href="/assets/CV_Lakshan_Jayawardana.pdf" class="btn btn-secondary" download="CV_Lakshan_Jayawardana.pdf" target="_blank" rel="noopener noreferrer">
+              Download CV
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+            </a>
+          </div>
+
+          <div class="hero-footer-meta">
+            <span>University of Moratuwa &middot; Sri Lanka</span>
+            <div class="hero-socials">
+              <a href="https://github.com/LakshanSj" target="_blank" rel="noopener noreferrer" aria-label="GitHub profile">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56 0-.27-.01-1.18-.02-2.14-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+                </svg>
+                GitHub
+              </a>
+              <a href="https://www.linkedin.com/in/lakshan-jayawardana/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn profile">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.95v5.66H9.36V9h3.41v1.56h.05c.47-.9 1.63-1.85 3.36-1.85 3.6 0 4.27 2.37 4.27 5.45v6.29ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0Z"/>
+                </svg>
+                LinkedIn
+              </a>
+            </div>
+          </div>
         </div>
+
+        <div class="hero-portrait-wrap">
+          <div class="portrait-frame">
+            <img src="/assets/image.jpg" alt="Portrait of Lakshan Jayawardana" width="780" height="975" decoding="async" fetchpriority="high">
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- Main Content Area -->
-    <main>
-        <!-- About Section -->
-        <section id="about" class="about-section section-padding">
-            <div class="container">
-                <div class="section-header">
-                    <span class="section-number">01.</span>
-                    <h2 class="section-title">About Me</h2>
-                    <div class="section-line"></div>
-                </div>
-
-                <div class="about-grid">
-                    <!-- Profile Image Column -->
-                    <div class="about-img-container" style="width: 160px; flex-shrink: 0; margin: 0 auto;">
-                        <div class="profile-card"
-                            style="width: 160px; height: 160px; border-radius: 50%; overflow: hidden; flex-shrink: 0; box-shadow: 0 0 0 3px var(--primary-color), 0 10px 30px -10px var(--shadow-color); background: var(--card-bg); display: block;">
-                            <img src="assets/image.jpg" alt="Lakshan Jayawardana" class="profile-img" id="about-profile-img"
-                                style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: center 70%; display: block; transition: transform var(--transition-speed) ease;">
-                        </div>
-                    </div>
-
-                    <div class="about-info" id="about-info-container">
-                        <p class="paragraph-lead" id="about-lead">
-                            Hello! I am a Computer Science & Engineering undergraduate at the University of Moratuwa
-                            with a passion for designing connected hardware systems and building responsive software.
-                        </p>
-                        <div id="about-paragraphs-container">
-                            <p>
-                                My academic journey is focused on developing robust and efficient solutions. I have
-                                experience designing custom digital systems (such as a VHDL 4-bit nanoprocessor) and
-                                implementing IoT architectures complete with real-time dashboards, environmental sensor
-                                networks, and solar energy integration.
-                            </p>
-                            <p>
-                                I enjoy team-based projects and cross-functional collaborations, bringing hands-on
-                                experience in planning, design coordination, and customer-facing operations. I am always
-                                excited to learn new tools and framework stacks to solve complex technical problems.
-                            </p>
-                        </div>
-                        <div class="stats-grid" id="about-stats-container">
-                            <div class="stat-card">
-                                <h3 class="stat-num">3.74</h3>
-                                <p class="stat-label">Current SGPA</p>
-                            </div>
-                            <div class="stat-card">
-                                <h3 class="stat-num">3As</h3>
-                                <p class="stat-label">A/L Physical Science</p>
-                            </div>
-                            <div class="stat-card">
-                                <h3 class="stat-num">4</h3>
-                                <p class="stat-label">Projects Built</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="about-education">
-                        <div class="card glass-card education-card">
-                            <div class="card-header">
-                                <i class="fa-solid fa-graduation-cap card-icon"></i>
-                                <h3>Education</h3>
-                            </div>
-                            <div id="education-list-container">
-                                <div class="education-item" style="margin-bottom: 1.5rem;">
-                                    <h4 class="edu-degree">B.Sc. in Computer Science & Engineering</h4>
-                                    <p class="edu-school">University of Moratuwa</p>
-                                    <div
-                                        style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.25rem; flex-wrap: wrap; gap: 0.5rem;">
-                                        <span class="edu-date">2024 — Present (1st Year)</span>
-                                        <span
-                                            style="font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--secondary-color); background: var(--secondary-glow); padding: 2px 8px; border-radius: 4px; border: 1px solid var(--card-border);">SGPA:
-                                            3.74</span>
-                                    </div>
-                                </div>
-                                <div class="education-item" style="margin-bottom: 1.5rem;">
-                                    <h4 class="edu-degree">GCE Advanced Level (Physical Science)</h4>
-                                    <p class="edu-school">Govt. Science College, Matale</p>
-                                    <span class="edu-date">2019 — 2023</span>
-                                </div>
-                                <div class="education-item">
-                                    <h4 class="edu-degree">Secondary & Primary Education</h4>
-                                    <p class="edu-school">Ovilikanda Maha Vidyalaya, Matale</p>
-                                    <span class="edu-date">2010 — 2018</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="card glass-card coursework-card">
-                            <div class="card-header">
-                                <i class="fa-solid fa-book card-icon"></i>
-                                <h3>Relevant Coursework</h3>
-                            </div>
-                            <div class="coursework-tags" id="coursework-tags-container">
-                                <span class="course-tag">Programming</span>
-                                <span class="course-tag">Data Structures</span>
-                                <span class="course-tag">Software Engineering</span>
-                                <span class="course-tag">Computer Systems</span>
-                                <span class="course-tag">Digital Logic Design</span>
-                                <span class="course-tag">VHDL / FPGA</span>
-                                <span class="course-tag">Database Management</span>
-                                <span class="course-tag">Basic Web Development</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Experience Section -->
-        <section id="experience" class="experience-section section-padding">
-            <div class="container">
-                <div class="section-header">
-                    <span class="section-number">02.</span>
-                    <h2 class="section-title">Work Experience</h2>
-                    <div class="section-line"></div>
-                </div>
-
-                <div class="experience-timeline" id="experience-timeline-container">
-                    <!-- Item 1: Engineering Intern -->
-                    <div class="timeline-item">
-                        <div class="timeline-dot"></div>
-                        <div class="card glass-card timeline-content">
-                            <div class="timeline-header">
-                                <div>
-                                    <h3 class="job-title">Engineering Intern <span>— Planning</span></h3>
-                                    <div class="job-company">
-                                        <a href="https://dspcontrols.lk" target="_blank" rel="noopener noreferrer">DSP
-                                            Controls (Pvt) Ltd, Sri Lanka</a>
-                                    </div>
-                                </div>
-                                <span class="job-date">2024 (4 months)</span>
-                            </div>
-                            <ul class="job-details">
-                                <li>Worked as part of an engineering team on multiple projects across the company's
-                                    portfolio</li>
-                                <li>Contributed to project planning, design coordination, and the preparation of ducting
-                                    layout plans</li>
-                                <li>Gained hands-on exposure to engineering workflows, technical drawings, and
-                                    cross-functional collaboration</li>
-                            </ul>
-                        </div>
-                    </div>
-
-                    <!-- Item 2: Trainee - Banking Operations -->
-                    <div class="timeline-item">
-                        <div class="timeline-dot"></div>
-                        <div class="card glass-card timeline-content">
-                            <div class="timeline-header">
-                                <div>
-                                    <h3 class="job-title">Trainee <span>— Banking Operations</span></h3>
-                                    <div class="job-company">People's Bank, Matale Branch</div>
-                                </div>
-                                <span class="job-date">2024 (6 months)</span>
-                            </div>
-                            <ul class="job-details">
-                                <li>Assisted with day-to-day banking operations and customer-facing transactions at the
-                                    Matale branch</li>
-                                <li>Gained practical exposure to financial record-keeping, data management, and customer
-                                    service workflows</li>
-                                <li>Developed strong attention to detail and organizational skills in a professional
-                                    work environment</li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Skills Section -->
-        <section id="skills" class="skills-section section-padding">
-            <div class="container">
-                <div class="section-header">
-                    <span class="section-number">03.</span>
-                    <h2 class="section-title">Technical Stack</h2>
-                    <div class="section-line"></div>
-                </div>
-
-                <div class="skills-grid" id="skills-grid-container">
-                    <!-- Programming & Software -->
-                    <div class="card glass-card skill-category-card">
-                        <h3 class="skill-category-title"><i class="fa-solid fa-code"></i> Programming & Software</h3>
-                        <div class="skill-tags">
-                            <span class="skill-tag">Python</span>
-                            <span class="skill-tag">Java</span>
-                            <span class="skill-tag">C++</span>
-                            <span class="skill-tag">React.js</span>
-                            <span class="skill-tag">Basic Web Development</span>
-                            <span class="skill-tag">Database Management</span>
-                            <span class="skill-tag">SQL</span>
-                        </div>
-                    </div>
-
-                    <!-- Hardware & Systems -->
-                    <div class="card glass-card skill-category-card">
-                        <h3 class="skill-category-title"><i class="fa-solid fa-microchip"></i> Hardware & Systems</h3>
-                        <div class="skill-tags">
-                            <span class="skill-tag">VHDL</span>
-                            <span class="skill-tag">BASYS 3 FPGA</span>
-                            <span class="skill-tag">Digital Circuit Design</span>
-                            <span class="skill-tag">Vivado</span>
-                            <span class="skill-tag">VS Code</span>
-                            <span class="skill-tag">Git & GitHub</span>
-                        </div>
-                    </div>
-
-                    <!-- Languages & Productivity -->
-                    <div class="card glass-card skill-category-card">
-                        <h3 class="skill-category-title"><i class="fa-solid fa-language"></i> Communication & Tools</h3>
-                        <div class="skill-tags">
-                            <span class="skill-tag">Sinhala (Native Fluency)</span>
-                            <span class="skill-tag">English (Professional)</span>
-                            <span class="skill-tag">Microsoft Word</span>
-                            <span class="skill-tag">Microsoft Excel</span>
-                            <span class="skill-tag">PowerPoint</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Projects Section -->
-        <section id="projects" class="projects-section section-padding">
-            <div class="container">
-                <div class="section-header">
-                    <span class="section-number">04.</span>
-                    <h2 class="section-title">My Projects</h2>
-                    <div class="section-line"></div>
-                </div>
-
-                <!-- Projects Filter -->
-                <div class="project-filters" id="project-filters-container">
-                    <button class="filter-btn active" data-filter="all">All</button>
-                    <button class="filter-btn" data-filter="ml">Machine Learning</button>
-                    <button class="filter-btn" data-filter="web">Full Stack</button>
-                    <button class="filter-btn" data-filter="iot">IoT & Embedded</button>
-                    <button class="filter-btn" data-filter="hw">Hardware & HDL</button>
-                </div>
-
-                <!-- Projects Grid -->
-                <div class="projects-grid" id="projects-grid-container">
-                    <!-- Project 1: Trading Prediction System -->
-                    <div class="project-card glass-card" data-category="ml">
-                        <div class="project-img-placeholder">
-                            <i class="fa-solid fa-chart-line project-banner-icon"></i>
-                        </div>
-                        <div class="project-content">
-                            <div class="project-meta">
-                                <span class="project-type">Machine Learning & Finance</span>
-                                <span class="project-year"
-                                    style="font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; color: var(--primary-color);">2026</span>
-                            </div>
-                            <h3 class="project-title">Trading Prediction System</h3>
-                            <p class="project-desc">
-                                AI-powered stock and crypto price prediction using ensemble ML techniques (ARIMA, LSTM,
-                                LightGBM) complete with a React dashboard and FastAPI backend.
-                            </p>
-                            <div class="project-tech-tags">
-                                <span>FastAPI</span>
-                                <span>React</span>
-                                <span>LSTM</span>
-                                <span>ARIMA</span>
-                                <span>LightGBM</span>
-                                <span>Financial Data</span>
-                            </div>
-                            <div class="project-links">
-                                <a href="https://github.com/LakshanSj/trading-prediction-system" target="_blank"
-                                    rel="noopener noreferrer" aria-label="GitHub Repository"><i
-                                        class="fa-brands fa-github"></i> Source</a>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Project 2: UniMed -->
-                    <div class="project-card glass-card" data-category="web">
-                        <div class="project-img-placeholder">
-                            <i class="fa-solid fa-microphone-lines project-banner-icon"></i>
-                        </div>
-                        <div class="project-content">
-                            <div class="project-meta">
-                                <span class="project-type">Full Stack & Speech Recognition</span>
-                                <span class="project-year"
-                                    style="font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; color: var(--primary-color);">2026</span>
-                            </div>
-                            <h3 class="project-title">UniMed: Digital Medical Record System</h3>
-                            <p class="project-desc">
-                                Web-based system to digitize student medical records. Features a Voice-to-Text interface
-                                enabling doctors to record diagnoses verbally with manual correction, and a secure
-                                centralized database.
-                            </p>
-                            <div class="project-tech-tags">
-                                <span>React</span>
-                                <span>Flask</span>
-                                <span>HTML/CSS</span>
-                                <span>JavaScript</span>
-                                <span>MySQL</span>
-                                <span>Voice-to-Text</span>
-                            </div>
-                            <div class="project-links">
-                                <a href="https://github.com/Kamithaakash/UniMed-MORASHIFT" target="_blank"
-                                    rel="noopener noreferrer" aria-label="GitHub Repository"><i
-                                        class="fa-brands fa-github"></i> Source</a>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Project 3: Nanoprocessor Design -->
-                    <div class="project-card glass-card" data-category="hw">
-                        <div class="project-img-placeholder">
-                            <i class="fa-solid fa-microchip project-banner-icon"></i>
-                        </div>
-                        <div class="project-content">
-                            <div class="project-meta">
-                                <span class="project-type">Hardware Design & HDL</span>
-                                <span class="project-year"
-                                    style="font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; color: var(--primary-color);">2026</span>
-                            </div>
-                            <h3 class="project-title">Nanoprocessor Design: 4-bit Custom Processor</h3>
-                            <p class="project-desc">
-                                Designed and implemented a 4-bit custom nanoprocessor in VHDL capable of executing a
-                                custom instruction set (MOVI, ADD, NEG, JZR). Completed as a group project.
-                            </p>
-                            <div class="project-tech-tags">
-                                <span>VHDL</span>
-                                <span>Vivado</span>
-                                <span>BASYS 3 FPGA</span>
-                                <span>Digital Design</span>
-                            </div>
-                            <div class="project-links">
-                                <a href="https://github.com/LakshanSj/4bit-nanoprocessor" target="_blank"
-                                    rel="noopener noreferrer" aria-label="GitHub Repository"><i
-                                        class="fa-brands fa-github"></i> Source</a>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Project 4: Smart Dustbin -->
-                    <div class="project-card glass-card" data-category="iot">
-                        <div class="project-img-placeholder">
-                            <i class="fa-solid fa-trash-can project-banner-icon"></i>
-                        </div>
-                        <div class="project-content">
-                            <div class="project-meta">
-                                <span class="project-type">IoT & Waste Management</span>
-                                <span class="project-year"
-                                    style="font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; color: var(--primary-color);">2025</span>
-                            </div>
-                            <h3 class="project-title">Smart Dustbin IoT System</h3>
-                            <p class="project-desc">
-                                Waste management system with ultrasonic and weight fill-level sensors, methane odour
-                                detection, solar energy harvesting, real-time City Council alerts, and a mobile app.
-                            </p>
-                            <div class="project-tech-tags">
-                                <span>IoT Sensors</span>
-                                <span>Solar Energy</span>
-                                <span>ESP32</span>
-                                <span>Mobile Integration</span>
-                                <span>Firebase</span>
-                            </div>
-                            <div class="project-links">
-                                <a href="https://github.com/LakshanSj/smart-dustbin-waste-management-system"
-                                    target="_blank" rel="noopener noreferrer" aria-label="GitHub Repository"><i
-                                        class="fa-brands fa-github"></i> Source</a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Contact Section -->
-        <section id="contact" class="contact-section section-padding">
-            <div class="container">
-                <div class="section-header">
-                    <span class="section-number">05.</span>
-                    <h2 class="section-title">Get In Touch</h2>
-                    <div class="section-line"></div>
-                </div>
-
-                <div class="contact-grid">
-                    <div class="contact-info">
-                        <h3 class="contact-subtitle" id="contact-subtitle">Let's Discuss Collaborations</h3>
-                        <p id="contact-desc">
-                            I'm open to discussing software engineering internships, research collaborations,
-                            open-source projects, or systems architecture. Drop me a message and I'll get back to you as
-                            soon as possible.
-                        </p>
-                        <div class="contact-details" id="contact-details-container">
-                            <div class="contact-detail-item">
-                                <i class="fa-solid fa-envelope detail-icon"></i>
-                                <div>
-                                    <span class="detail-label">Email Me</span>
-                                    <a href="mailto:lakshanj.24@cse.mrt.ac.lk" id="contact-email"
-                                        class="detail-value">lakshanj.24@cse.mrt.ac.lk</a>
-                                </div>
-                            </div>
-                            <div class="contact-detail-item">
-                                <i class="fa-solid fa-phone detail-icon"></i>
-                                <div>
-                                    <span class="detail-label">Call Me</span>
-                                    <a href="tel:+94713215390" id="contact-phone" class="detail-value">+94 71 321 5390</a>
-                                </div>
-                            </div>
-                            <div class="contact-detail-item">
-                                <i class="fa-solid fa-location-dot detail-icon"></i>
-                                <div>
-                                    <span class="detail-label">Location</span>
-                                    <span class="detail-value" id="contact-location">No. 44/2, Ovilikanda, Matale, Sri Lanka</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="social-links" id="contact-socials-container">
-                            <a href="https://github.com/LakshanSj" id="contact-github" target="_blank" rel="noopener noreferrer"
-                                aria-label="GitHub"><i class="fa-brands fa-github"></i></a>
-                            <a href="https://www.linkedin.com/in/lakshan-jayawardana/" id="contact-linkedin" target="_blank"
-                                rel="noopener noreferrer" aria-label="LinkedIn"><i
-                                    class="fa-brands fa-linkedin-in"></i></a>
-                        </div>
-                    </div>
-
-                    <!-- Contact Form -->
-                    <div class="card glass-card contact-card">
-                        <form id="contact-form" class="contact-form" novalidate>
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <input type="text" id="name" name="name" required placeholder=" ">
-                                    <label for="name">Your Name <span class="required-star">*</span></label>
-                                    <span class="field-error-msg" id="name-error"></span>
-                                </div>
-                                <div class="form-group">
-                                    <input type="email" id="email" name="email" required placeholder=" ">
-                                    <label for="email">Your Email <span class="required-star">*</span></label>
-                                    <span class="field-error-msg" id="email-error"></span>
-                                </div>
-                            </div>
-                            <div class="form-group">
-                                <input type="text" id="subject" name="subject" required placeholder=" ">
-                                <label for="subject">Subject <span class="required-star">*</span></label>
-                                <span class="field-error-msg" id="subject-error"></span>
-                            </div>
-                            <div class="form-group">
-                                <textarea id="message" name="message" rows="5" required placeholder=" "></textarea>
-                                <label for="message">Message Body <span class="required-star">*</span></label>
-                                <span class="field-error-msg" id="message-error"></span>
-                            </div>
-                            <button type="submit" id="submit-btn" class="btn btn-primary btn-submit">
-                                <span>compile &amp;&amp; send</span>
-                                <i class="fa-solid fa-paper-plane btn-icon"></i>
-                            </button>
-                            <div id="form-status" class="form-status"></div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <!-- Footer -->
-    <footer class="footer">
-        <div class="container footer-container">
-            <p class="copyright">&copy; 2026 Lakshan Jayawardana. Built with HTML, CSS, and Vanilla JavaScript.</p>
-            <div class="footer-actions" style="display: flex; align-items: center; gap: 1rem;">
-                <p class="footer-tag">system.status = "Operational";</p>
-                <a href="admin.html" class="admin-portal-link" title="Admin Panel (Ctrl + Shift + A)" style="color: var(--text-muted); font-size: 0.85rem; text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; padding: 3px 8px; border-radius: 4px; border: 1px solid var(--card-border); transition: all var(--transition-speed) ease;">
-                    <i class="fa-solid fa-sliders"></i> Admin
-                </a>
-            </div>
+    <!-- Section 02 — About Me -->
+    <section id="about" class="section section-surface">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow">01 &middot; Profile</span>
+          <h2>About Me</h2>
         </div>
-    </footer>
 
-    <!-- Portfolio Data & Main JavaScript -->
-    <script src="data.js"></script>
-    <script src="script.js"></script>
+        <p class="about-lead reveal">
+          Computer Science &amp; Engineering undergraduate at the University of Moratuwa with hands-on experience across software development, embedded systems, digital logic design, and IoT projects.
+        </p>
+
+        <div class="about-blocks-grid reveal">
+          <article class="card about-block">
+            <h3 class="about-block-title">Academic Background</h3>
+            <p>
+              Pursuing a B.Sc. in Computer Science &amp; Engineering at the University of Moratuwa (2024&ndash;Present, 2nd Year). Previously completed GCE Advanced Level in Physical Science (3As) at Government Science College, Matale.
+            </p>
+          </article>
+
+          <article class="card about-block">
+            <h3 class="about-block-title">Engineering Interests</h3>
+            <p>
+              Focused on software engineering, artificial intelligence, full-stack web applications, and systems development&mdash;alongside foundational experience in VHDL/FPGA digital design and connected IoT architectures.
+            </p>
+          </article>
+
+          <article class="card about-block">
+            <h3 class="about-block-title">Professional Goals</h3>
+            <p>
+              Applying strong fundamentals in programming, database management, and collaborative project delivery to solve practical engineering problems and grow into software and systems roles.
+            </p>
+          </article>
+        </div>
+
+        <div class="about-summary-row reveal">
+          <div class="highlights-grid">
+            <div class="highlight-card">
+              <span class="highlight-value">3.70</span>
+              <span class="highlight-label">Current GPA</span>
+            </div>
+            <div class="highlight-card">
+              <span class="highlight-value">3As</span>
+              <span class="highlight-label">A/L Science</span>
+            </div>
+            <div class="highlight-card">
+              <span class="highlight-value">4</span>
+              <span class="highlight-label">Projects</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <p class="coursework-card-title">Relevant Coursework</p>
+            <div class="tags-list">
+              <span class="tag">Programming</span>
+              <span class="tag">Data Structures</span>
+              <span class="tag">Software Engineering</span>
+              <span class="tag">Computer Systems</span>
+              <span class="tag">Digital Logic Design</span>
+              <span class="tag">VHDL / FPGA</span>
+              <span class="tag">Database Management</span>
+              <span class="tag">Basic Web Development</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 03 — Technical Expertise -->
+    <section id="skills" class="section">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow">02 &middot; Capabilities</span>
+          <h2>Technical Expertise</h2>
+          <p class="section-subtitle">Core languages, frameworks, hardware platforms, and engineering tools used across coursework and team projects.</p>
+        </div>
+
+        <div class="skills-grid reveal">
+          <article class="card card-hover">
+            <h3 class="skill-card-title">Programming</h3>
+            <div class="tags-list">
+              <span class="tag">Python</span>
+              <span class="tag">Java</span>
+              <span class="tag">C++</span>
+            </div>
+          </article>
+
+          <article class="card card-hover">
+            <h3 class="skill-card-title">Web Development</h3>
+            <div class="tags-list">
+              <span class="tag">React.js</span>
+              <span class="tag">HTML/CSS</span>
+              <span class="tag">JavaScript</span>
+            </div>
+          </article>
+
+          <article class="card card-hover">
+            <h3 class="skill-card-title">Databases</h3>
+            <div class="tags-list">
+              <span class="tag">SQL</span>
+              <span class="tag">Database Management</span>
+            </div>
+          </article>
+
+          <article class="card card-hover">
+            <h3 class="skill-card-title">Hardware &amp; Systems</h3>
+            <div class="tags-list">
+              <span class="tag">VHDL</span>
+              <span class="tag">BASYS 3 FPGA</span>
+              <span class="tag">Digital Circuit Design</span>
+            </div>
+          </article>
+
+          <article class="card card-hover">
+            <h3 class="skill-card-title">Development Tools</h3>
+            <div class="tags-list">
+              <span class="tag">Vivado</span>
+              <span class="tag">VS Code</span>
+              <span class="tag">Git</span>
+              <span class="tag">GitHub</span>
+            </div>
+          </article>
+
+          <article class="card card-hover">
+            <h3 class="skill-card-title">Productivity &amp; Languages</h3>
+            <div class="tags-list">
+              <span class="tag">Microsoft Word</span>
+              <span class="tag">Microsoft Excel</span>
+              <span class="tag">PowerPoint</span>
+              <span class="tag">Sinhala (Native)</span>
+              <span class="tag">English (Professional)</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 04 — Experience -->
+    <section id="experience" class="section section-surface">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow">03 &middot; Experience</span>
+          <h2>Work Experience</h2>
+          <p class="section-subtitle">Practical industry exposure across engineering planning and banking operations.</p>
+        </div>
+
+        <div class="timeline reveal">
+          <article class="timeline-item">
+            <span class="timeline-marker" aria-hidden="true"></span>
+            <div class="card card-hover">
+              <div class="timeline-card-header">
+                <div>
+                  <h3 class="timeline-role">Engineering Intern <span class="timeline-role-detail">&mdash; Planning</span></h3>
+                  <p class="timeline-org">
+                    <a href="https://dspcontrols.lk" target="_blank" rel="noopener noreferrer">DSP Controls (Pvt) Ltd, Sri Lanka</a>
+                  </p>
+                </div>
+                <div class="timeline-meta">
+                  <span class="timeline-period">2024 (4 months)</span>
+                </div>
+              </div>
+              <ul class="timeline-list">
+                <li>Worked as part of an engineering team on multiple projects across the company's portfolio.</li>
+                <li>Contributed to project planning, design coordination, and the preparation of ducting layout plans.</li>
+                <li>Gained hands-on exposure to engineering workflows, technical drawings, and cross-functional collaboration.</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="timeline-item">
+            <span class="timeline-marker" aria-hidden="true"></span>
+            <div class="card card-hover">
+              <div class="timeline-card-header">
+                <div>
+                  <h3 class="timeline-role">Trainee <span class="timeline-role-detail">&mdash; Banking Operations</span></h3>
+                  <p class="timeline-org">People's Bank, Matale Branch</p>
+                </div>
+                <div class="timeline-meta">
+                  <span class="timeline-period">2024 (6 months)</span>
+                </div>
+              </div>
+              <ul class="timeline-list">
+                <li>Assisted with day-to-day banking operations and customer-facing transactions at the Matale branch.</li>
+                <li>Gained practical exposure to financial record-keeping, data management, and customer service workflows.</li>
+                <li>Developed strong attention to detail and organizational skills in a professional work environment.</li>
+              </ul>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 05 — Education -->
+    <section id="education" class="section">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow">04 &middot; Education</span>
+          <h2>Academic Background</h2>
+        </div>
+
+        <div class="timeline reveal">
+          <article class="timeline-item">
+            <span class="timeline-marker" aria-hidden="true"></span>
+            <div class="card card-hover">
+              <div class="timeline-card-header">
+                <div>
+                  <h3 class="timeline-role">B.Sc. in Computer Science &amp; Engineering</h3>
+                  <p class="timeline-org">University of Moratuwa</p>
+                </div>
+                <div class="timeline-meta">
+                  <span class="tag tag-accent">GPA: 3.70</span>
+                  <span class="timeline-period">2024 &mdash; Present (2nd Year)</span>
+                </div>
+              </div>
+              <p>Undergraduate coursework spanning programming, data structures, software engineering, computer systems, digital logic design, VHDL/FPGA, database management, and web development.</p>
+            </div>
+          </article>
+
+          <article class="timeline-item">
+            <span class="timeline-marker" aria-hidden="true"></span>
+            <div class="card card-hover">
+              <div class="timeline-card-header">
+                <div>
+                  <h3 class="timeline-role">GCE Advanced Level (Physical Science)</h3>
+                  <p class="timeline-org">Govt. Science College, Matale</p>
+                </div>
+                <div class="timeline-meta">
+                  <span class="tag">3As</span>
+                  <span class="timeline-period">2019 &mdash; 2023</span>
+                </div>
+              </div>
+              <p>Served as a School Prefect (2020&ndash;2023) and Committee Member of the Astronomical Society.</p>
+            </div>
+          </article>
+
+          <article class="timeline-item">
+            <span class="timeline-marker" aria-hidden="true"></span>
+            <div class="card card-hover">
+              <div class="timeline-card-header">
+                <div>
+                  <h3 class="timeline-role">Secondary &amp; Primary Education</h3>
+                  <p class="timeline-org">Ovilikanda Maha Vidyalaya, Matale</p>
+                </div>
+                <div class="timeline-meta">
+                  <span class="timeline-period">2010 &mdash; 2018</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 06 — Featured Projects -->
+    <section id="projects" class="section section-surface">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow">05 &middot; Selected Work</span>
+          <h2>Featured Projects</h2>
+          <p class="section-subtitle">Engineering case studies across machine learning, full-stack web software, digital hardware design, and IoT systems. Open any project for its overview and system architecture diagram.</p>
+        </div>
+
+        <div class="filter-bar reveal" role="group" aria-label="Filter projects by category">
+          <button type="button" class="filter-btn is-active" data-filter="all" aria-pressed="true">All Projects</button>
+          <button type="button" class="filter-btn" data-filter="ml" aria-pressed="false">Machine Learning</button>
+          <button type="button" class="filter-btn" data-filter="web" aria-pressed="false">Full Stack</button>
+          <button type="button" class="filter-btn" data-filter="hw" aria-pressed="false">Hardware &amp; HDL</button>
+          <button type="button" class="filter-btn" data-filter="iot" aria-pressed="false">IoT &amp; Embedded</button>
+        </div>
+
+        <div class="projects-grid reveal">
+          <!-- Project 01 -->
+          <article class="project-card" data-project-card data-category="ml">
+            <a href="/projects/trading-prediction/" class="project-card-media" aria-label="View Trading Prediction System case study">
+              <img src="/assets/projects/trading-prediction.jpg" alt="Trading Prediction System banner" width="800" height="400" loading="lazy" decoding="async">
+            </a>
+            <div class="project-card-body">
+              <div class="project-card-meta">
+                <span><span class="project-card-num">01</span> &middot; Machine Learning &amp; Finance</span>
+                <span>2026</span>
+              </div>
+              <h3 class="project-card-title">
+                <a href="/projects/trading-prediction/">Trading Prediction System</a>
+              </h3>
+              <p class="project-card-summary">
+                AI-powered stock and crypto price prediction using ensemble ML techniques (ARIMA, LSTM, LightGBM) complete with a React dashboard and FastAPI backend.
+              </p>
+              <div class="tags-list">
+                <span class="tag">FastAPI</span>
+                <span class="tag">React</span>
+                <span class="tag">LSTM</span>
+                <span class="tag">ARIMA</span>
+                <span class="tag">LightGBM</span>
+              </div>
+              <div class="project-gh-meta" data-gh-repo="LakshanSj/trading-prediction-system">
+                <span>GitHub: LakshanSj/trading-prediction-system</span>
+              </div>
+              <div class="project-card-footer">
+                <a href="/projects/trading-prediction/" class="project-link-arrow">
+                  View Case Study
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="7" y1="17" x2="17" y2="7"></line>
+                    <polyline points="7 7 17 7 17 17"></polyline>
+                  </svg>
+                </a>
+                <a href="https://github.com/LakshanSj/trading-prediction-system" class="project-source-link" target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56 0-.27-.01-1.18-.02-2.14-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+                  </svg>
+                  Source
+                </a>
+              </div>
+            </div>
+          </article>
+
+          <!-- Project 02 -->
+          <article class="project-card" data-project-card data-category="web">
+            <a href="/projects/unimed/" class="project-card-media" aria-label="View UniMed Digital Medical Record System case study">
+              <img src="/assets/projects/unimed.jpg" alt="UniMed Digital Medical Record System banner" width="800" height="400" loading="lazy" decoding="async">
+            </a>
+            <div class="project-card-body">
+              <div class="project-card-meta">
+                <span><span class="project-card-num">02</span> &middot; Full Stack &amp; Speech Recognition</span>
+                <span>2026</span>
+              </div>
+              <h3 class="project-card-title">
+                <a href="/projects/unimed/">UniMed: Digital Medical Record System</a>
+              </h3>
+              <p class="project-card-summary">
+                Web-based system to digitize student medical records. Features a Voice-to-Text interface enabling doctors to record diagnoses verbally with manual correction, and a centralized database.
+              </p>
+              <div class="tags-list">
+                <span class="tag">React</span>
+                <span class="tag">Flask</span>
+                <span class="tag">JavaScript</span>
+                <span class="tag">MySQL</span>
+                <span class="tag">Voice-to-Text</span>
+              </div>
+              <div class="project-gh-meta" data-gh-repo="Kamithaakash/UniMed-MORASHIFT">
+                <span>GitHub: Kamithaakash/UniMed-MORASHIFT</span>
+              </div>
+              <div class="project-card-footer">
+                <a href="/projects/unimed/" class="project-link-arrow">
+                  View Case Study
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="7" y1="17" x2="17" y2="7"></line>
+                    <polyline points="7 7 17 7 17 17"></polyline>
+                  </svg>
+                </a>
+                <a href="https://github.com/Kamithaakash/UniMed-MORASHIFT" class="project-source-link" target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56 0-.27-.01-1.18-.02-2.14-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+                  </svg>
+                  Source
+                </a>
+              </div>
+            </div>
+          </article>
+
+          <!-- Project 03 -->
+          <article class="project-card" data-project-card data-category="hw">
+            <a href="/projects/nanoprocessor/" class="project-card-media" aria-label="View 4-bit Nanoprocessor Design case study">
+              <img src="/assets/projects/nanoprocessor.jpg" alt="4-bit Nanoprocessor VHDL and BASYS 3 FPGA banner" width="800" height="400" loading="lazy" decoding="async">
+            </a>
+            <div class="project-card-body">
+              <div class="project-card-meta">
+                <span><span class="project-card-num">03</span> &middot; Hardware Design &amp; HDL</span>
+                <span>2026</span>
+              </div>
+              <h3 class="project-card-title">
+                <a href="/projects/nanoprocessor/">Nanoprocessor Design: 4-bit Custom Processor</a>
+              </h3>
+              <p class="project-card-summary">
+                Designed and implemented a 4-bit custom nanoprocessor in VHDL capable of executing a custom instruction set (MOVI, ADD, NEG, JZR). Completed as a group project.
+              </p>
+              <div class="tags-list">
+                <span class="tag">VHDL</span>
+                <span class="tag">Vivado</span>
+                <span class="tag">BASYS 3 FPGA</span>
+                <span class="tag">Digital Design</span>
+              </div>
+              <div class="project-gh-meta" data-gh-repo="LakshanSj/4bit-nanoprocessor">
+                <span>GitHub: LakshanSj/4bit-nanoprocessor</span>
+              </div>
+              <div class="project-card-footer">
+                <a href="/projects/nanoprocessor/" class="project-link-arrow">
+                  View Case Study
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="7" y1="17" x2="17" y2="7"></line>
+                    <polyline points="7 7 17 7 17 17"></polyline>
+                  </svg>
+                </a>
+                <a href="https://github.com/LakshanSj/4bit-nanoprocessor" class="project-source-link" target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56 0-.27-.01-1.18-.02-2.14-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+                  </svg>
+                  Source
+                </a>
+              </div>
+            </div>
+          </article>
+
+          <!-- Project 04 -->
+          <article class="project-card" data-project-card data-category="iot">
+            <a href="/projects/smart-dustbin/" class="project-card-media" aria-label="View Smart Dustbin IoT System case study">
+              <img src="/assets/projects/smart-dustbin.jpg" alt="Smart Dustbin IoT Waste Management System banner" width="800" height="400" loading="lazy" decoding="async">
+            </a>
+            <div class="project-card-body">
+              <div class="project-card-meta">
+                <span><span class="project-card-num">04</span> &middot; IoT &amp; Waste Management</span>
+                <span>2025</span>
+              </div>
+              <h3 class="project-card-title">
+                <a href="/projects/smart-dustbin/">Smart Dustbin IoT System</a>
+              </h3>
+              <p class="project-card-summary">
+                Waste management system with ultrasonic and weight fill-level sensors, methane odour detection, solar energy harvesting, real-time City Council alerts, and a mobile app.
+              </p>
+              <div class="tags-list">
+                <span class="tag">ESP32</span>
+                <span class="tag">IoT Sensors</span>
+                <span class="tag">Solar Energy</span>
+                <span class="tag">Firebase</span>
+                <span class="tag">Mobile Integration</span>
+              </div>
+              <div class="project-gh-meta" data-gh-repo="LakshanSj/smart-dustbin-waste-management-system">
+                <span>GitHub: LakshanSj/smart-dustbin-waste-management-system</span>
+              </div>
+              <div class="project-card-footer">
+                <a href="/projects/smart-dustbin/" class="project-link-arrow">
+                  View Case Study
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="7" y1="17" x2="17" y2="7"></line>
+                    <polyline points="7 7 17 7 17 17"></polyline>
+                  </svg>
+                </a>
+                <a href="https://github.com/LakshanSj/smart-dustbin-waste-management-system" class="project-source-link" target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.1.79-.25.79-.56 0-.27-.01-1.18-.02-2.14-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+                  </svg>
+                  Source
+                </a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 07 — Contact -->
+    <section id="contact" class="section">
+      <div class="container">
+        <div class="section-header reveal">
+          <span class="section-eyebrow">06 &middot; Contact</span>
+          <h2>Get In Touch</h2>
+        </div>
+
+        <div class="contact-grid reveal">
+          <div>
+            <h3 class="contact-heading">Have an interesting problem to solve?</h3>
+            <p class="contact-subheading">Let's build something meaningful.</p>
+            <p class="contact-desc">
+              I'm open to discussing software engineering internships, research collaborations, open-source projects, or systems development. Send a message or reach out directly.
+            </p>
+
+            <ul class="contact-list">
+              <li class="contact-item">
+                <span class="contact-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                  </svg>
+                </span>
+                <div>
+                  <span class="contact-item-label">Email</span>
+                  <a href="mailto:lakshanj.24@cse.mrt.ac.lk" class="contact-item-value">lakshanj.24@cse.mrt.ac.lk</a>
+                </div>
+              </li>
+              <li class="contact-item">
+                <span class="contact-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                  </svg>
+                </span>
+                <div>
+                  <span class="contact-item-label">Phone</span>
+                  <a href="tel:+94713215390" class="contact-item-value">+94 71 321 5390</a>
+                </div>
+              </li>
+              <li class="contact-item">
+                <span class="contact-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                    <circle cx="12" cy="10" r="3"></circle>
+                  </svg>
+                </span>
+                <div>
+                  <span class="contact-item-label">Location</span>
+                  <span class="contact-item-value">Matale, Sri Lanka</span>
+                </div>
+              </li>
+            </ul>
+
+            <div class="contact-actions-row">
+              <a href="https://github.com/LakshanSj" class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://www.linkedin.com/in/lakshan-jayawardana/" class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+              <a href="/assets/CV_Lakshan_Jayawardana.pdf" class="btn btn-secondary btn-sm" download="CV_Lakshan_Jayawardana.pdf" target="_blank" rel="noopener noreferrer">Download CV</a>
+            </div>
+          </div>
+
+          <div class="card">
+            <form id="contact-form" class="contact-form" novalidate>
+              <!-- Honeypot spam trap -->
+              <div class="hp-field" aria-hidden="true">
+                <label for="contact-website">Leave this field empty</label>
+                <input type="text" id="contact-website" name="website" tabindex="-1" autocomplete="off">
+              </div>
+
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="contact-name" class="form-label">Your Name <span class="req" aria-hidden="true">*</span></label>
+                  <input type="text" id="contact-name" name="name" class="form-control" required autocomplete="name" placeholder="Jane Doe" aria-describedby="error-name">
+                  <span class="field-error" id="error-name" role="alert"></span>
+                </div>
+                <div class="form-field">
+                  <label for="contact-email-input" class="form-label">Your Email <span class="req" aria-hidden="true">*</span></label>
+                  <input type="email" id="contact-email-input" name="email" class="form-control" required autocomplete="email" placeholder="jane@example.com" aria-describedby="error-email">
+                  <span class="field-error" id="error-email" role="alert"></span>
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label for="contact-subject" class="form-label">Subject <span class="req" aria-hidden="true">*</span></label>
+                <input type="text" id="contact-subject" name="subject" class="form-control" required placeholder="Internship or collaboration inquiry" aria-describedby="error-subject">
+                <span class="field-error" id="error-subject" role="alert"></span>
+              </div>
+
+              <div class="form-field">
+                <label for="contact-message" class="form-label">Message <span class="req" aria-hidden="true">*</span></label>
+                <textarea id="contact-message" name="message" class="form-control" rows="5" required placeholder="Write your message here..." aria-describedby="error-message"></textarea>
+                <span class="field-error" id="error-message" role="alert"></span>
+              </div>
+
+              <button type="submit" id="contact-submit" class="btn btn-primary">
+                Send Message
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="22" y1="2" x2="11" y2="13"></line>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+              </button>
+
+              <div id="form-status" class="form-status" role="status" aria-live="polite"></div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>&copy; 2026 Lakshan Jayawardana. All rights reserved.</p>
+      <div class="footer-links">
+        <a href="https://github.com/LakshanSj" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://www.linkedin.com/in/lakshan-jayawardana/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+        <a href="/assets/CV_Lakshan_Jayawardana.pdf" download="CV_Lakshan_Jayawardana.pdf" target="_blank" rel="noopener noreferrer">CV</a>
+        <a href="#home">Back to top &uarr;</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/scripts/home.js"></script>
 </body>
 
 </html>
